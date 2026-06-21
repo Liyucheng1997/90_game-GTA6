@@ -1,0 +1,13 @@
+# Dependencies (none required — game is dependency-free)
+node_modules/
+
+# Optional local copy of Three.js fallback
+# three.min.js
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/

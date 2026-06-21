@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GTA 3D — Liberty Clone 1.0 (Three.js)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="hud">
+  <div id="top-left">
+    <div id="wanted"><span class="lbl">通缉</span><span id="stars"></span></div>
+    <div id="cash">$<span id="cash-val">0</span></div>
+  </div>
+  <div id="bars">
+    <div class="bar"><span>HP</span><div class="track"><div id="hp" class="fill hp"></div></div></div>
+  </div>
+  <div id="bottom-left">
+    <div id="mode">🚶 步行</div>
+    <div id="speed"><span id="speed-val">0</span> km/h</div>
+  </div>
+  <div id="crosshair">+</div>
+</div>
+
+<div id="start">
+  <div class="title">GRAND THEFT AUTO</div>
+  <div class="sub">3D · Liberty Clone · 1.0</div>
+  <div class="cols">
+    <div><h3>步行</h3>
+      <p><kbd>W A S D</kbd> 移动（相对镜头）</p>
+      <p><kbd>Shift</kbd> 奔跑 · <kbd>Space</kbd> 跳</p>
+      <p><kbd>鼠标</kbd> 转动视角</p>
+      <p><kbd>F</kbd> 上 / 下车</p>
+    </div>
+    <div><h3>驾驶</h3>
+      <p><kbd>W / S</kbd> 油门 / 刹车倒车</p>
+      <p><kbd>A / D</kbd> 转向</p>
+      <p><kbd>Space</kbd> 手刹</p>
+      <p><kbd>F</kbd> 下车</p>
+    </div>
+  </div>
+  <button id="play">开始游戏</button>
+  <p class="hint">点击画面锁定鼠标转视角，按 <kbd>Esc</kbd> 解锁</p>
+  <p id="loaderr"></p>
+</div>
+
+<!-- Three.js (global UMD build r128) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Local fallback if offline: place three.min.js next to index.html and uncomment -->
+<script>
+  if (typeof THREE === 'undefined') {
+    document.write('<scr'+'ipt src="three.min.js"><\/scr'+'ipt>');
+  }
+</script>
+
+<script src="js/world.js"></script>
+<script src="js/character.js"></script>
+<script src="js/vehicle.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
