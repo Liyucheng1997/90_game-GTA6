@@ -1,73 +1,65 @@
-# GTA 3D — Liberty Clone (Three.js)
+# Neon Coast 1.1 / 海滨往事
 
-A browser-based, open-source **3D Grand Theft Auto–style** sandbox built from scratch with
-[Three.js](https://threejs.org/). Third-person character, a fully procedural 3D city, enter/exit
-driving, traffic, pedestrians, and a wanted/police system — all rendered with WebGL shadows and
-**zero external art assets** (every mesh is generated procedurally).
+基于原 GTA 3D 项目改造的 Three.js 海滨都市动作沙盒。原创程序化场景，参考 1980 年代迈阿密与《罪恶都市》的色彩、驾驶视角和任务节奏。
 
-> Status: **1.0** — playable sandbox. Just open `index.html`, no build step.
+**当前版本：v1.1.0** · [在线试玩](https://liyucheng1997.github.io/90_game-GTA6/)
 
-## ▶️ Play
+## 运行
 
-1. Clone or download this repo.
-2. Open **`index.html`** in a modern desktop browser (Chrome / Edge / Firefox).
-3. Click **开始游戏 / Start**, then click the canvas to lock the mouse for camera control (`Esc` to release).
+直接打开 `index.html`，或在项目目录执行：
 
-> Three.js (r128) is loaded from a CDN on first run. If you're offline, download
-> [`three.min.js`](https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js) and place it
-> next to `index.html` — the page falls back to the local copy automatically.
-
-## 🎮 Controls
-
-| On foot | | Driving | |
-|---|---|---|---|
-| `W A S D` | Move (camera-relative) | `W` / `S` | Throttle / brake & reverse |
-| `Shift` | Run | `A` / `D` | Steer |
-| `Space` | Jump | `Space` | Handbrake |
-| `Mouse` | Look around | `F` | Exit car |
-| `F` | Enter nearest car | | |
-
-Running pedestrians over (or jacking cars) raises your **wanted level** ★ — police cars spawn and
-chase you.
-
-## ✨ Features (1.0)
-
-- **Real 3D rendering** — WebGL renderer, PCF soft shadows, hemisphere + sun light that follows the
-  player, sky color and fog.
-- **Procedural city** — 9×9 blocks: grass, road grid with lane markings, sidewalks, randomized
-  buildings with rooftops, parks with trees. Everything has collision.
-- **Third-person character** — voxel-style figure with walk/arm-swing animation, running, gravity &
-  jumping, building collision.
-- **Driving** — 3D cars (body, cabin, windshield, spinning wheels), speed-dependent steering,
-  handbrake, km/h speedometer, follow camera.
-- **Living world** — wandering pedestrians, random traffic AI.
-- **Wanted & police** — escalating star system, police cars that chase the player with flashing
-  light bars.
-- **HUD** — wanted stars, cash, HP, mode indicator, speedometer.
-
-## 🗂 Project structure
-
-```
-index.html        # Entry point, HUD markup, loads Three.js + scripts
-css/style.css     # HUD & start-screen styling
-js/world.js       # Procedural city generation + collision
-js/character.js   # Player character & animation
-js/vehicle.js     # Car model & driving physics
-js/game.js        # Scene, lights, camera, input, AI, main loop
+```sh
+python -m http.server 8080
 ```
 
-## 🛣 Roadmap
+浏览器访问 http://localhost:8080。Three.js r128 已放在 `vendor/three.min.js`，无需 CDN 或构建步骤。第三方库保留其 MIT 许可证头。
 
-- 3D minimap / radar
-- Police shooting + player damage, death & respawn
-- Sound (engine, gunfire, sirens)
-- Mission system & earning cash
-- Mobile / touch controls
+## 本版玩法
 
-## 📄 License
+- 进入游戏后按 F 驾驶身边的粉色 Stallion，自动接受「落日急送」。
+- 120 秒内沿海岸向北送车至雷达青色目标，在光圈内刹停；无通缉时获得 $750，奖励只发一次。
+- 抢夺交通车或撞倒行人会触发通缉。警方接近时造成伤害；与所有警车保持 65 米以上距离 12 秒可脱警。
+- 超时或生命耗尽会返回起点，重置委托和警车。完成后可自由探索；本版只有一个故事委托，刷新可重新开始。
 
-[MIT](LICENSE) © 2026 Liyucheng
+| 操作 | 按键 |
+|---|---|
+| 移动 / 油门、刹车、转向 | WASD 或方向键（按住） |
+| 奔跑 | Shift |
+| 跳跃 / 手刹 | Space |
+| 上下车 | F |
+| 转动视角 | 鼠标；锁定不可用时按住拖动 |
+| 暂停 / 继续 | Esc / 点击画面 |
+| 引擎声音开关 | M |
 
-This is a fan-made, original-code tribute. *Grand Theft Auto* is a trademark of Take-Two Interactive /
-Rockstar Games; this project is not affiliated with or endorsed by them and contains none of their
-assets.
+## 已改造
+
+海岸、沙滩、棕榈、粉彩酒店、窗户、檐口、霓虹招牌、路灯和斑马线；落日渐变天空和暖色光照；主角比例、独立腿部动画；车辆车顶、保险杠、灯具和轮毂；较低的跟车镜头与建筑遮挡收缩；雷达、任务提示、引擎合成音和完整的单任务状态流程。交通车只在交叉口随机转向。
+
+## 验证
+
+```sh
+node tests/gameplay.cjs
+node tests/driving-input.cjs
+```
+
+验证上车、接任务、交车、单次奖励、超时恢复、脱警、重生、通缉时禁止交车、建筑碰撞和加速。浏览器已验证启动、上车接任务、WebGL 场景及控制台无错误。脚本测试使用真实 Three.js 几何与状态代码、模拟 DOM，不替代长时间实机驾驶测试。
+
+## 距离完整都市动作游戏还差什么
+
+当前仍是程序化低多边形原型，未达到《罪恶都市》的角色、车辆和街区资产质量。没有枪战、室内、存档、电台歌曲、多任务剧情或完整交通寻路。
+
+建议下一阶段按这个顺序推进：
+
+1. **资产质量**：引入具有使用授权的 GLB 人物、骨骼步行动画及 3–5 种车辆；用贴图、法线和车身曲面替换程序化方块。先精做一条海滨街，统一人物约 1.8 米与汽车约 4.5 米的尺度。
+2. **驾驶与城市生活**：轮胎侧滑、悬挂表现、车辆间碰撞、车损；用车道节点和路口信号替换简易交通；行人走人行道并躲车。
+3. **动作与警察**：瞄准、掩体、命中反馈，警察视线与道路寻路、搜索区域。当前警车采用直接追逐，复杂街区可能卡住。
+4. **内容与持续游玩**：3 个相连任务、接任务角色、存档、车库，以及原创或授权的电台音频。
+5. **性能**：建筑与道路分块加载、重复模型实例化、距离细节层级，并按实际设备测量帧率。
+
+优先把一个街区和一段 10 分钟流程做扎实，再扩大地图。保留浏览器方向时继续使用 Three.js；若目标是更完整的商业游戏制作流程，再评估迁移 Godot 或 Unreal。
+
+项目为独立原创代码练习，不包含 Rockstar 游戏资产，与 Rockstar / Take-Two 无关联。
+
+### 驾驶输入修复
+
+按实体键位识别控制，兼容中文输入法返回 Process 的情况；新增方向键控制。回归验证覆盖上车后持续加速、切换输入语言后松键、刹车倒车、长按 Esc 和失焦清空按键。

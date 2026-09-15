@@ -1,5 +1,5 @@
 // ================= VEHICLE =================
-const CAR_COLORS = [0xc0392b, 0x2980b9, 0x27ae60, 0xf39c12, 0x8e44ad, 0x16a085, 0xd35400, 0xecf0f1];
+const CAR_COLORS = [0xdf758c, 0x7ab5bf, 0xc5c6b2, 0xe8c68b, 0xa497bf, 0x559b90, 0x983e52, 0xf1e3d0];
 
 class Vehicle {
   constructor(scene, x, z, yaw = 0, color) {
@@ -8,23 +8,23 @@ class Vehicle {
 
     // body
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 1.0, 5.0),
-      new THREE.MeshLambertMaterial({ color })
+      new THREE.BoxGeometry(2.2, 0.65, 5.0),
+      new THREE.MeshStandardMaterial({ color, roughness:0.3, metalness:0.35 })
     );
     body.position.y = 1.0; body.castShadow = true; body.receiveShadow = true;
     this.mesh.add(body);
     // cabin
     const cabin = new THREE.Mesh(
-      new THREE.BoxGeometry(2.0, 0.9, 2.4),
+      new THREE.BoxGeometry(1.55, 0.65, 2.15),
       new THREE.MeshLambertMaterial({ color: 0x222a33 })
     );
-    cabin.position.set(0, 1.85, -0.2); cabin.castShadow = true; this.mesh.add(cabin);
+    cabin.position.set(0, 1.55, -0.2); cabin.castShadow = true; this.mesh.add(cabin);
     // windshield hint (front +Z)
     const glass = new THREE.Mesh(
       new THREE.BoxGeometry(1.8, 0.7, 0.15),
       new THREE.MeshLambertMaterial({ color: 0x8ec8eb })
     );
-    glass.position.set(0, 1.85, 1.0); this.mesh.add(glass);
+    glass.position.set(0, 1.55, 1.0); this.mesh.add(glass);
     // wheels
     this.wheels = [];
     const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12);
@@ -37,6 +37,17 @@ class Vehicle {
       this.mesh.add(w); this.wheels.push(w);
     }
 
+    const detail=(w,h,d,x,y,z,color)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.35,metalness:.35}));m.position.set(x,y,z);this.mesh.add(m);};
+    detail(1.95,.1,2.1,0,1.92,-.2,color);
+    detail(2.22,.14,.18,0,.72,2.5,0xb7c1c2);detail(2.22,.14,.18,0,.72,-2.5,0xb7c1c2);
+    for(const side of [-1,1]) {
+      detail(.68,.2,.05,side*.72,1.12,2.52,0xffedba);
+      detail(.65,.18,.05,side*.72,1.05,-2.52,0xe5596b);
+      detail(.04,.12,3.7,side*1.11,.9,0,0xc4bfc1);
+    }
+    for(const wheel of this.wheels) {
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.43,12),new THREE.MeshStandardMaterial({color:0xc9cad2,metalness:.8,roughness:.25})); wheel.add(hub);
+    }
     scene.add(this.mesh);
 
     this.pos = new THREE.Vector3(x, 0, z);
@@ -56,8 +67,8 @@ class Vehicle {
 
   // player driving: read controls object {throttle:-1..1, steer:-1..1, handbrake:bool}
   drive(dt, ctrl) {
-    const accel = 55;
-    if (ctrl.throttle > 0) this.speed += accel * dt;
+    const accel = 17;
+    if (ctrl.throttle > 0) this.speed += accel * ctrl.throttle * dt;
     else if (ctrl.throttle < 0) {
       if (this.speed > 0.5) this.speed -= accel * 1.8 * dt;       // brake
       else this.speed -= accel * 0.6 * dt;                        // reverse
@@ -91,5 +102,5 @@ class Vehicle {
     this.updateTransform();
   }
 
-  get speedKmh() { return Math.abs(this.speed) * 3.6 * 2.2; }
+  get speedKmh() { return Math.abs(this.speed) * 3.6; }
 }

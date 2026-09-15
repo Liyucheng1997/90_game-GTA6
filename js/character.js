@@ -3,7 +3,7 @@ class Character {
   constructor(scene) {
     this.mesh = new THREE.Group();
 
-    const skin = 0xe0ac69, shirt = 0x27ae60, pants = 0x2c3e50;
+    const skin = 0xe0ac69, shirt = 0x66c5bd, pants = 0x2c3e50;
     // legs
     this.legs = new THREE.Mesh(
       new THREE.BoxGeometry(1.2, 1.6, 0.7),
@@ -24,7 +24,7 @@ class Character {
     this.armR.position.set(0.95, 2.4, 0); this.armR.castShadow = true; this.mesh.add(this.armR);
     // head
     const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 0.9, 0.9),
+      new THREE.SphereGeometry(0.48, 12, 10),
       new THREE.MeshLambertMaterial({ color: skin })
     );
     head.position.y = 3.7; head.castShadow = true; this.mesh.add(head);
@@ -35,13 +35,19 @@ class Character {
     );
     nose.position.set(0, 3.7, 0.5); this.mesh.add(nose);
 
+    this.mesh.scale.setScalar(0.52);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(.49,12,8,0,Math.PI*2,0,1.5),new THREE.MeshLambertMaterial({color:0x30282d}));
+    hair.position.y=3.83; this.mesh.add(hair);
+    this.legs.visible=false;
+    this.legL=new THREE.Mesh(new THREE.BoxGeometry(.48,1.6,.6),new THREE.MeshLambertMaterial({color:pants}));
+    this.legR=this.legL.clone();this.legL.position.set(-.33,.8,0);this.legR.position.set(.33,.8,0);this.mesh.add(this.legL,this.legR);
     scene.add(this.mesh);
 
     this.pos = new THREE.Vector3(0, 0, 0);
     this.vy = 0;
     this.onGround = true;
     this.yaw = 0;           // facing
-    this.radius = 0.9;
+    this.radius = 0.5;
     this.walkPhase = 0;
     this.health = 100;
     this.visible = true;
@@ -51,7 +57,7 @@ class Character {
 
   // moveDir: THREE.Vector3 (world, horizontal, may be zero). running: bool
   update(dt, moveDir, running) {
-    const speed = running ? 16 : 8;
+    const speed = running ? 8 : 4.2;
     let moving = moveDir.lengthSq() > 0.0001;
 
     if (moving) {
@@ -80,11 +86,12 @@ class Character {
     const sw = moving ? Math.sin(this.walkPhase) * 0.6 : 0;
     this.armL.rotation.x = sw;
     this.armR.rotation.x = -sw;
+    this.legL.rotation.x = -sw; this.legR.rotation.x=sw;
     this.legs.rotation.x = 0; // legs are one block; fake bob instead
     this.mesh.position.y = this.pos.y + (moving ? Math.abs(Math.sin(this.walkPhase)) * 0.12 : 0);
   }
 
   jump() {
-    if (this.onGround) { this.vy = 11; this.onGround = false; }
+    if (this.onGround) { this.vy = 8; this.onGround = false; }
   }
 }
