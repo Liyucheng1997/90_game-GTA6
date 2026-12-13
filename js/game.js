@@ -116,6 +116,7 @@ const Game = {
     this.headlight = new THREE.SpotLight(0xfff0d8, 0, 60, 0.5, 0.45, 1.4);
     this.scene.add(this.headlight, this.headlight.target);
     if (saved) this.applySave(saved);
+    Lighting.init(this.scene);            // after every material exists: bakes lamp light, hooks shaders
     this.running = false; this.elapsed = 0; this.hp = 100;
   },
 
@@ -158,11 +159,14 @@ const Game = {
     this.introT += dt;
     Env.update(0, this.player.pos);
     Env.uniforms.time.value += dt;
+    Lighting.update();
     World.update(dt, this.introT); Water.update(dt, this.scene);
     Traffic.update(dt, this.aiCtx()); Signals.update(dt);
     for (const p of this.peds) p.update(dt, this.pedCtx());
     Effects.update(dt, this.camera);
     this.updateIntroCamera(dt);
+    // title shot: focus on the hero car, let the street fall away softly
+    PostFX.params.dof = 1; PostFX.params.dofFocus = this.camera.position.distanceTo(this.heroCar.pos); PostFX.params.dofRange = 55;
     PostFX.render(this.scene, this.camera, this.introT);
   },
   updateIntroCamera() {
@@ -552,12 +556,19 @@ const Game = {
     this.updateCarEffects(dt);
 
     Weather.update(dt);
+    Env.viewDir = this.camera.getWorldDirection(this._vd || (this._vd = new THREE.Vector3())).setY(0).normalize();
     Env.update(dt, focus);
+    Lighting.update();
     World.update(dt, this.elapsed);
     Water.update(dt, this.scene);
     Effects.update(dt, this.camera);
     this.updateCamera(dt);
     this.updateHeadlight();
+    // gameplay focus: the aim target when aiming, otherwise sharp near field with a soft far distance
+    const aimD = this.aiming && this.lastAim ? U.clamp(this.lastAim.t, 3, 120) : 0;
+    PostFX.params.dof += ((aimD ? 0.85 : 0.5) - PostFX.params.dof) * U.damp(5, dt);
+    PostFX.params.dofFocus += ((aimD || 9) - PostFX.params.dofFocus) * U.damp(6, dt);
+    PostFX.params.dofRange += ((aimD ? 70 : 320) - PostFX.params.dofRange) * U.damp(5, dt);
     PostFX.params.flash = Math.max(0, PostFX.params.flash - dt * 1.2);
     PostFX.params.speedBlur = this.driving ? U.clamp((Math.abs(this.currentCar.speed) - 25) / 40, 0, 0.6) : 0;
     if (this.hp < 25 && !P.dead) PostFX.params.desaturate = U.lerp(PostFX.params.desaturate, 0.55, U.damp(2, dt)); else if (!P.dead) PostFX.params.desaturate = U.lerp(PostFX.params.desaturate, 0, U.damp(2, dt));

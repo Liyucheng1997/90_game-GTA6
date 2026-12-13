@@ -6,7 +6,7 @@ const path = require('path');
 const THREE = require('../vendor/three.min.js');
 
 const FILES = [
-  'core/util', 'render/postfx', 'render/weather', 'render/sky', 'render/textures', 'render/water', 'world/coast', 'world/world',
+  'core/util', 'render/postfx', 'render/weather', 'render/sky', 'render/lighting', 'render/textures', 'render/water', 'world/coast', 'world/world',
   'actors/humanoid', 'actors/player', 'actors/vehicle', 'actors/npc',
   'systems/effects', 'systems/audio', 'systems/traffic', 'systems/police', 'systems/missions', 'ui/hud', 'game'
 ];

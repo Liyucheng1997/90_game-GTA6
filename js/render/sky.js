@@ -89,10 +89,10 @@ const Env = {
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
     scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 2);
-    const shadowRes = { low: 1024, medium: 2048, high: 2048, ultra: 4096 }[quality] || 2048;
+    const shadowRes = { low: 1024, medium: 2048, high: 4096, ultra: 4096 }[quality] || 2048;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(shadowRes, shadowRes);
-    const s = this.shadowSpan = quality === 'ultra' ? 110 : 85;
+    const s = this.shadowSpan = { low: 85, medium: 80, high: 72, ultra: 95 }[quality] || 80;
     Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 600 });
     this.sun.shadow.bias = -0.00012; this.sun.shadow.normalBias = 0.027;
     scene.add(this.sun); scene.add(this.sun.target);
@@ -104,11 +104,28 @@ const Env = {
       this.envScene = new THREE.Scene();
       const envMat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false });
       const envSky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), envMat);
-      envSky.scale.setScalar(100); this.envScene.add(envSky);
+      envSky.scale.setScalar(100); envSky.renderOrder = -1; this.envScene.add(envSky);   // drawn first: it ignores depth
       // a dark city-coloured lower hemisphere so reflections are not lit from below
       const floor = new THREE.Mesh(new THREE.CircleGeometry(100, 24), new THREE.MeshBasicMaterial({ color: 0x1a1820 }));
       floor.rotation.x = -Math.PI / 2; floor.position.y = -2; this.envScene.add(floor);
       this.floorMat = floor.material;
+      // a ring of distant building silhouettes, so glass and paint reflect a city and not a bare horizon
+      // (cut-out, never blended: the PMREM target is RGBE-encoded and blending corrupts it)
+      const sc = typeof Tex !== 'undefined' ? Tex.canvas(1024, 128) : null;
+      if (sc) {
+        const g = sc.getContext('2d'), nc = Tex.canvas(1024, 128), ng = nc.getContext('2d'), r = U.seeded(77);
+        for (let x = 0; x < 1024;) {
+          const w = 14 + r() * 44, h = 18 + Math.pow(r(), 2.2) * 100, v = 150 + r() * 70;
+          g.fillStyle = `rgb(${v},${v + 8},${Math.min(255, v + 22)})`; g.fillRect(x, 128 - h, w - 2, h);
+          ng.fillStyle = '#0b0d14'; ng.fillRect(x, 128 - h, w - 2, h);
+          for (let wy = 128 - h + 4; wy < 124; wy += 6) for (let wx = x + 3; wx < x + w - 5; wx += 5) if (r() < 0.3) { ng.fillStyle = r() < 0.7 ? '#ffd9a0' : '#bfe6ff'; ng.fillRect(wx, wy, 2, 3); }
+          x += w;
+        }
+        this.skylineDay = new THREE.CanvasTexture(sc); this.skylineNight = new THREE.CanvasTexture(nc);
+        this.skylineMat = new THREE.MeshBasicMaterial({ map: this.skylineDay, alphaTest: 0.5, side: THREE.BackSide });
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(94, 94, 36, 48, 1, true), this.skylineMat);
+        ring.position.y = 16; this.envScene.add(ring);
+      }
     }
     this.envTimer = 0;
     this.update(0, new THREE.Vector3(), true);
@@ -207,12 +224,25 @@ const Env = {
       if (!PostFX.enabled && this.renderer) this.renderer.toneMappingExposure = this.num(8, s);
       PostFX.params.bloomThreshold = U.lerp(1.42, 0.94, lights);
       PostFX.params.bloomStrength = U.lerp(0.12, 0.28, lights);
+      // depth effects: humid coastal haze that glows toward the sun, shafts at low sun
+      const P = PostFX.params, fc = this.scene.fog.color;
+      const low = dayUp ? 1 - U.smooth(0.1, 0.5, this.sunDir.y) : 0;          // golden-hour factor
+      const up = dayUp ? U.smooth(-0.02, 0.07, this.sunDir.y) : 0;
+      P.sunDir.copy(lightDir);
+      P.hazeColor.set(fc.r, fc.g, fc.b).multiplyScalar(0.92);
+      P.hazeDensity = 0.001 + low * 0.0006 + lights * 0.0009 + rain * 0.0045;
+      const sc = this.sun.color, k = dayUp ? this.sun.intensity * (0.16 + 0.2 * low) : 0.05;
+      P.sunScatter.set(sc.r * k, sc.g * k, sc.b * k);
+      P.raysColor.set(sc.r, sc.g, sc.b).multiplyScalar(0.55 + 0.6 * low);
+      P.raysStrength = (dayUp ? (0.28 + 0.75 * low) * up : 0.1) * (1 - rain);
     }
 
     // shadow camera follows the focus point, snapped to texels to stop shimmering
     if (focus) {
       const span = this.shadowSpan * 2 / this.sun.shadow.mapSize.x;
-      const fx = Math.round(focus.x / span) * span, fz = Math.round(focus.z / span) * span;
+      // slide the shadow box ahead of the camera so its texels land where the player is looking
+      const vd = this.viewDir, lead = this.shadowSpan * 0.42;
+      const fx = Math.round((focus.x + (vd ? vd.x * lead : 0)) / span) * span, fz = Math.round((focus.z + (vd ? vd.z * lead : 0)) / span) * span;
       this.sun.target.position.set(fx, 0, fz);
       this.sun.position.set(fx + lightDir.x * 250, lightDir.y * 250, fz + lightDir.z * 250);
       this.sky.position.copy(focus);
@@ -223,6 +253,12 @@ const Env = {
     if (this.pmrem && (force || this.envTimer <= 0)) {
       this.envTimer = 3;
       this.floorMat.color.copy(this.hemi.groundColor).multiplyScalar(0.5);
+      if (this.skylineMat) {   // silhouettes take the ambient colour by day and show lit windows at night
+        const nightSky = lights > 0.5;
+        this.skylineMat.map = nightSky ? this.skylineNight : this.skylineDay;
+        if (nightSky) this.skylineMat.color.setScalar(1.7);
+        else this.skylineMat.color.copy(this.hemi.color).multiplyScalar(this.hemi.intensity * 0.8).lerp(this.scene.fog.color, 0.4);
+      }
       const old = this.envRT;
       this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 200);
       this.scene.environment = this.envRT.texture;

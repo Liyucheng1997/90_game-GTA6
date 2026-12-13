@@ -76,7 +76,7 @@ const World = {
       sidewalk: std({ map: tx(sw), normalMap: sw ? sw.userData.normal : null, roughness: 0.9, vertexColors: true }),
       sand: std({ map: tx(sand), normalMap: sand ? sand.userData.normal : null, roughness: 1, vertexColors: true }),
       roof: std({ map: tx(Tex.roof()), roughness: 0.95, vertexColors: true }),
-      glass: facade('glass', { roughness: 0.08, metalness: 0.9, envMapIntensity: 1.4 }),
+      glass: this.paneGlass(facade('glass', { roughness: 0.08, metalness: 0.9, envMapIntensity: 1.25 })),
       apartment: facade('apartment', { roughness: 0.85 }),
       shop: facade('shop', { roughness: 0.6 }),
       trim: std({ color: 0xffffff, roughness: 0.6, vertexColors: true }),
@@ -85,6 +85,30 @@ const World = {
       neonPink: neon(0xff3fa4), neonCyan: neon(0x2ef2ff), neonViolet: neon(0x9b5cff), neonAmber: neon(0xffa23a)
     };
     if (this.mats.road.normalMap) this.mats.road.normalScale.set(0.35, 0.35);
+  },
+
+  // Curtain-wall glass: every pane gets its own slight tilt, gloss and tint, so the wall
+  // breaks the sky reflection into facets instead of mirroring one flat colour.
+  paneGlass(m) {
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          #ifdef USE_UV
+            vec2 paneCell = floor(vUv * 8.0), paneIn = fract(vUv * 8.0);
+            vec3 paneH = fract(sin(vec3(dot(paneCell, vec2(127.1, 311.7)), dot(paneCell, vec2(269.5, 183.3)), dot(paneCell, vec2(419.2, 371.9)))) * 43758.5453);
+            float paneMask = step(0.06, paneIn.x) * step(paneIn.x, 0.94) * step(0.05, paneIn.y) * step(paneIn.y, 0.95);
+            roughnessFactor = mix(0.42, clamp(roughnessFactor + paneH.z * paneH.z * 0.22, 0.03, 1.0), paneMask);
+            diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * paneH.x, paneMask);
+          #endif`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          #ifdef USE_UV
+            vec3 paneN = inverseTransformDirection(normal, viewMatrix);
+            vec3 paneT = normalize(cross(vec3(0.0, 1.0, 0.0), paneN) + vec3(1e-4, 0.0, 0.0));
+            paneN = normalize(paneN + (paneT * (paneH.x - 0.5) + vec3(0.0, 1.0, 0.0) * (paneH.y - 0.5)) * 0.14 * paneMask);
+            normal = normalize((viewMatrix * vec4(paneN, 0.0)).xyz);
+          #endif`);
+    };
+    return m;
   },
 
   // ---------------- ground ----------------

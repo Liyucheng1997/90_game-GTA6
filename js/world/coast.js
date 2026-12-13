@@ -239,7 +239,7 @@ const Coast = {
       piece(bench,new THREE.BoxGeometry(.096,.055,2.1),timber,i*.11-.22,.48,0);
       if(i<3)piece(bench,new THREE.BoxGeometry(.065,.092,2.1),timber,-.205,.64+i*.12,0);
     }
-    const lamps=[], benches=[];
+    const lamps=World.coastLamps=[], benches=[];
     for(const block of World.blocks) if(block.gx===0) {
       for(const dz of [-6,8,24])lamps.push([-312.7,.2,block.cz+dz]);
       for(const dz of [-12,13]) lamps.push([-295.45,.2,block.cz+dz]);
