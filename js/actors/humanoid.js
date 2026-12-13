@@ -1,5 +1,5 @@
 // ================= HUMANOID: code-built skinned character =================
-// A rigidly-skinned SkinnedMesh with an 18-bone skeleton. All body parts (torso, limbs,
+// A blended SkinnedMesh with an 18-bone skeleton. All body parts (torso, limbs,
 // head, hair, clothes) are merged into one geometry with vertex colours, so each person is a
 // single draw call. Procedural animation drives walk/run/idle/aim/jump/swim/death poses.
 
@@ -16,7 +16,21 @@ const PANTS_TONES = [0x2a4365, 0x1a202c, 0xe2d6c0, 0x4a5568, 0x744210, 0xffffff,
 const Humanoid = {
   material: null,
   mat() {
-    if (!this.material) this.material = new THREE.MeshStandardMaterial({ vertexColors: true, skinning: true, roughness: 0.72, metalness: 0.0 });
+    if (!this.material) {
+      this.material=new THREE.MeshStandardMaterial({vertexColors:true,skinning:true,roughness:.83});
+      // Weave stays in bind space as the character moves. Fade it before it aliases.
+      this.material.onBeforeCompile=shader=>{
+        shader.vertexShader='varying vec3 bindP;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n bindP=position;');
+        shader.fragmentShader='varying vec3 bindP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          float weave=sin(bindP.y*375.)*sin((bindP.x+bindP.z)*318.);
+          float thread=sin(bindP.y*154.+4.*sin(46.*bindP.x)+sin(bindP.z*48.));
+          float strength=1.-smoothstep(2.,6.,length(vViewPosition));
+          diffuseColor.rgb *= 1.+(weave*.115+thread*.078)*strength*(1.-smoothstep(1.47,1.56,bindP.y));
+        `);
+      };
+    }
     return this.material;
   },
 
@@ -30,7 +44,7 @@ const Humanoid = {
       height: (female ? 0.94 : 1.0) * (0.95 + rng() * 0.1), build: 0.9 + rng() * 0.25
     };
     if (kind === 'cop') Object.assign(look, { shirt: 0x24324f, pants: 0x1a2236, shoes: 0x111111, shorts: false, sleeves: 'short', cap: true, capColor: 0x1a2236, shades: rng() < 0.6, badge: true });
-    if (kind === 'player') Object.assign(look, { female: false, skin: 0xd9a57a, hair: 0x22180f, shirt: 0xf27fa6, pants: 0xe8dcc6, shoes: 0xf7fafc, shorts: false, sleeves: 'short', hairStyle: 'short', shades: false, cap: false, height: 1.0, build: 1.05, hawaiian: true });
+    if (kind === 'player') Object.assign(look, { female: false, skin: 0xd9a57a, hair: 0x22180f, shirt: 0xa75340, pants: 0x344159, shoes: 0xf7fafc, shorts: false, sleeves: 'short', hairStyle: 'short', shades: true, cap: false, height: 1.0, build: 1.05, protagonist: true });
     return look;
   },
 
@@ -52,15 +66,6 @@ const Humanoid = {
 
     const parts = [];
     const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
-    // tapered elliptical limb between two points
-    const limb = (a, b, r0, r1, color, bone, depth = 1, seg = 9) => {
-      const A = v3(a), B = v3(b), len = A.distanceTo(B);
-      const g = new THREE.CylinderGeometry(r1, r0, len, seg, 2);
-      g.scale(1, 1, depth);
-      const dir = B.clone().sub(A).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      const m = new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
-      parts.push({ geo: g, matrix: m, color, bone });
-    };
     const blob = (c, sx, sy, sz, color, bone, seg = 12) => {
       const g = new THREE.SphereGeometry(1, seg, Math.max(6, seg >> 1)); g.scale(sx, sy, sz);
       parts.push({ geo: g, matrix: new THREE.Matrix4().makeTranslation(c[0], c[1], c[2]), color, bone });
@@ -70,33 +75,85 @@ const Humanoid = {
       parts.push({ geo: g, matrix: new THREE.Matrix4().makeRotationX(rx).setPosition(c[0], c[1], c[2]), color, bone });
     };
     const bi = (n) => BONES.indexOf(n);
-    const legCol = pants, shinCol = look.shorts ? skin : pants;
-    // pelvis + torso
-    blob([0, J.hips[1] - 0.01, 0], 0.18 * W * (F ? 1.08 : 1), 0.12, 0.12 * W, pants, bi('hips'));
-    box([0, J.hips[1] + 0.05, 0], 0.34 * W, 0.05, 0.22 * W, C(0x2a2018), bi('hips'));   // belt
-    limb([0, J.spine[1] - 0.02, 0], [0, J.chest[1], 0], (F ? 0.14 : 0.15) * W, 0.16 * W, shirt, bi('spine'), 0.68);
-    limb([0, J.chest[1] - 0.04, 0], [0, J.neck[1] - 0.02, 0], 0.175 * W, (F ? 0.16 : 0.2) * W, shirt, bi('chest'), 0.62);
-    blob([0, J.neck[1] - 0.04, 0], (F ? 0.16 : 0.2) * W, 0.06, 0.11 * W, shirt, bi('chest'));
-    if (F) { blob([0.065, J.chest[1] + 0.1, 0.07], 0.07, 0.065, 0.06, shirt, bi('chest'), 8); blob([-0.065, J.chest[1] + 0.1, 0.07], 0.07, 0.065, 0.06, shirt, bi('chest'), 8); }
-    if (look.hawaiian) { // open collar + flower print dots
-      box([0, J.neck[1] - 0.09, 0.1], 0.08, 0.12, 0.02, skin, bi('chest'));
-      const pr = U.seeded(7);
-      for (let i = 0; i < 26; i++) { const a = pr() * Math.PI * 2, y = J.spine[1] + pr() * 0.4; blob([Math.sin(a) * 0.165 * W, y, Math.cos(a) * 0.11 * W], 0.025, 0.025, 0.012, C(pr() < 0.5 ? 0xffe066 : 0x2ec4b6), bi(y > J.chest[1] ? 'chest' : 'spine'), 5); }
+    // Continuous ring surfaces, with a second skin influence over each joint.
+    // Samples are in bind-pose metres: height, half width, depth, offset x/z.
+    const hero=look.protagonist;
+    const tailor=(rows,color,joint,child,transition,folds=0,n=hero?32:14)=>{
+      const xyz=[],ids=[],tones=[];
+      for(let i=0;i<rows.length;i++) {
+        const [h,rx,rz,x=0,z=0]=rows[i];
+        for(let j=0;j<n;j++){
+          const a=j*2*Math.PI/n;
+          const crease=folds*(.55*Math.cos(8*a+4*h)+.38*Math.sin(13*a-h*8)+.3*Math.sin(a*4+h*56));
+          xyz.push((x+Math.sin(a)*rx*(1+crease))*W,(h+folds*.065*Math.sin(a*3+9*h))*H,z+Math.cos(a)*rz*(1+crease));
+          tones.push(.91+crease*1.6+.065*Math.cos(a*2+h*6));
+          if(i) {
+            const l=i*n+j,r=i*n+(j+1)%n;
+            ids.push(l-n,r-n,l,l,r-n,r);
+          }
+        }
+      }
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+      geo.setAttribute('tone',new THREE.Float32BufferAttribute(tones,1));
+      geo.setIndex(ids);geo.computeVertexNormals();
+      parts.push({geo,matrix:new THREE.Matrix4(),color,bone:bi(joint),child:child?bi(child):0,transition});
+    };
+    const jeans=pants.clone().multiplyScalar(.73);
+    tailor([[.85,.102,.083,0,-.008],[.9,.169,.13,0,-.018],[.97,.177,.125,0,-.014],[1.04,.156,.106]],pants,'hips');
+    tailor([[.972,.174,.127],[.978,.18,.129],[1.005,.183,.131],[1.026,.174,.12],[1.044,.18,.127],
+      [1.09,.164,.118],[1.16,F?.147:.173,.117],[1.23,.177,.124],[1.32,.19,.139,0,.005],
+      [1.4,F?.192:.216,.126],[1.448,F?.182:.21,.106],[1.473,.169,.089],[1.5,.087,.072],[1.5,.06,.054]],shirt,'spine','chest',[1.14,1.34],.045);
+    const collar=shirt.clone().multiplyScalar(.52);
+    tailor([[1.477,.098,.083],[1.50,.095,.082],[1.52,.083,.073],[1.52,.063,.059]],collar,'chest');
+    if(hero) {
+      // Leather crossbody pack and piping follow the spine.
+      const bag=C(0x392824), strap=C(0x302620);
+      for(const s of [-1,1]) {
+        const pts=[[-.15,1.05,s*.065],[-.093,1.17,s*.113],[.02,1.29,s*.148],[.11,1.4,s*.112],[.155,1.465,s*.062],[.155,1.48,0]];
+        const curve=new THREE.CatmullRomCurve3(pts.map(v3));
+        parts.push({geo:new THREE.TubeGeometry(curve,24,.023,7),matrix:new THREE.Matrix4(),color:strap,bone:bi('spine'),child:bi('chest'),transition:[1.14,1.34]});
+      }
+      blob([-.015,1.214,-.154],.14,.085,.052,bag,bi('chest'),24);
+      box([-.015,1.23,-.202],.202,.008,.01,C(0xb19466),bi('chest'));
+      for (let k=0;k<8;k++) box([-.096+k*.025,1.213,-.206],.013,.002,.003,C(0x9b7856),bi('chest'));
+      box([.064,1.223,-.208],.012,.025,.007,C(0xd6bc82),bi('chest'));
+      for(let i=0;i<5;i++) blob([0,1.09+i*.084,.134],.006,.006,.005,C(0xeedfbf),bi(i<2?'spine':'chest'),6);
     }
-    if (look.badge) box([0.08, J.chest[1] + 0.1, 0.115], 0.04, 0.05, 0.01, C(0xf0c040), bi('chest'));
-    // neck + head
-    limb(J.neck, [0, J.head[1] + 0.02, 0], 0.052, 0.048, skin, bi('neck'));
-    const hc = [0, J.head[1] + 0.11, 0.005];
-    blob(hc, 0.095, 0.118, 0.108, skin, bi('head'), 16);
-    blob([0, hc[1] - 0.06, 0.04], 0.07, 0.05, 0.07, skin, bi('head'), 10);         // jaw
-    box([0, hc[1] - 0.005, 0.105], 0.022, 0.04, 0.03, skin, bi('head'), -0.3);      // nose
-    blob([0.093, hc[1], 0], 0.015, 0.028, 0.02, skin, bi('head'), 6); blob([-0.093, hc[1], 0], 0.015, 0.028, 0.02, skin, bi('head'), 6); // ears
-    if (look.shades) box([0, hc[1] + 0.02, 0.098], 0.17, 0.035, 0.02, C(0x111111), bi('head'));
-    else { blob([0.035, hc[1] + 0.02, 0.095], 0.014, 0.01, 0.006, C(0x1a1a1a), bi('head'), 6); blob([-0.035, hc[1] + 0.02, 0.095], 0.014, 0.01, 0.006, C(0x1a1a1a), bi('head'), 6); }
-    box([0, hc[1] - 0.05, 0.1], 0.04, 0.008, 0.01, C(0x7a3b3b), bi('head'));        // mouth
+    if (look.badge) box([0.08, J.chest[1]+.1,.135],.04,.05,.01,C(0xf0c040),bi('chest'));
+    tailor([[1.45,.091,.077],[1.512,.069,.069],[1.585,.061,.063],[1.626,.073,.075]],skin,'neck');
+    const hc = [0, J.head[1] + 0.11*H, 0.005];
+    tailor([[1.55,.025,.038,0,.06],[1.565,.054,.072,0,.031],[1.6,.078,.092,0,.013],
+      [1.645,.089,.104,0,.003],[1.666,.092,.101,0,.002],[1.683,.093,.099],[1.701,.096,.107],
+      [1.74,.092,.103],[1.77,.073,.085],[1.792,.024,.027]],skin,'head',null,null,0,hero?42:20);
+    const face=(x,y,z,rx,ry,rz,c)=>blob([x,y*H,z],rx,ry,rz,c,bi('head'),hero?12:7);
+    face(0,1.658,.105,.012,.033,.016,skin);
+    face(0,1.638,.115,.016,.012,.014,skin);
+    face(0,1.609,.105,.027,.005,.006,C(0x78483e));
+    for(const s of [-1,1]) {
+      face(.092*s,1.65,0,.014,.032,.019,skin);
+      face(.102*s,1.652,.002,.006,.019,.011,skin.clone().multiplyScalar(.64));
+      face(.036*s,1.678,.094,.018,.006,.005,C(0xb8a499));
+      face(.036*s,1.678,.098,.006,.006,.003,hair);
+      face(.038*s,1.697,.098,.026,.004,.004,hair);
+      if(look.shades) {
+        face(.044*s,1.674,.107,.041,.024,.009,C(0x172125));
+        box([s*.09,1.678*H,.048],.005,.006,.123,hair,bi('head'));
+      }
+    }
+    if(look.shades) box([0,1.68*H,.11],.024,.006,.007,hair,bi('head'));
+    if(hero){
+      face(0,1.682,-.046,.097,.083,.078,hair);
+      const rng=U.seeded(447);
+      for(let i=0;i<74;i++) {
+        const a=i*2.4,r=Math.sqrt(rng())*.086;
+        face(Math.cos(a)*r,1.784-r*.35+rng()*.018,Math.sin(a)*r,.023,.028,.029,hair.clone().multiplyScalar(.75+rng()*.6));
+      }
+      for(const s of [-1,1]) face(.076*s,1.686,.018,.024,.051,.056,hair);
+    }
     if (look.hairStyle !== 'bald') {
-      const g = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); g.scale(0.102, 0.125, 0.115);
-      parts.push({ geo: g, matrix: new THREE.Matrix4().makeRotationX(-0.25).setPosition(hc[0], hc[1] + 0.012, hc[2] - 0.01), color: hair, bone: bi('head') });
+      const g = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); g.scale(0.105, 0.13, 0.122);
+      parts.push({ geo: g, matrix: new THREE.Matrix4().makeRotationX(0.24).setPosition(hc[0], hc[1] + 0.012, hc[2] - 0.01), color: hair, bone: bi('head') });
       if (look.hairStyle === 'long') box([0, hc[1] - 0.08, -0.07], 0.19, 0.26, 0.07, hair, bi('head'));
       if (look.hairStyle === 'bun') blob([0, hc[1] + 0.08, -0.09], 0.05, 0.05, 0.05, hair, bi('head'), 8);
     }
@@ -106,27 +163,41 @@ const Humanoid = {
       parts.push({ geo: g, matrix: new THREE.Matrix4().makeTranslation(hc[0], hc[1] + 0.04, hc[2]), color: cc, bone: bi('head') });
       box([0, hc[1] + 0.045, 0.13], 0.15, 0.012, 0.09, cc, bi('head'));
     }
-    // arms
-    for (const s of ['L', 'R']) {
-      const sh = J['shoulder' + s], el = J['elbow' + s], wr = J['wrist' + s];
-      blob(sh, 0.065 * W, 0.065, 0.065, shirt, bi('chest'), 8);
-      const upperCol = look.sleeves === 'none' ? skin : shirt, foreCol = look.sleeves === 'long' ? shirt : skin;
-      limb(sh, el, 0.052 * W, 0.044, upperCol, bi('shoulder' + s));
-      blob(el, 0.043, 0.043, 0.043, foreCol, bi('elbow' + s), 6);
-      limb(el, wr, 0.042, 0.033, foreCol, bi('elbow' + s));
-      box([wr[0], wr[1] - 0.07, wr[2]], 0.035, 0.14, 0.075, skin, bi('wrist' + s));
-    }
-    // legs
-    for (const s of ['L', 'R']) {
-      const hp = J['hip' + s], kn = J['knee' + s], an = J['ankle' + s];
-      limb(hp, kn, (F ? 0.085 : 0.08) * W, 0.06, legCol, bi('hip' + s));
-      blob(kn, 0.058, 0.06, 0.06, shinCol, bi('knee' + s), 6);
-      limb(kn, an, 0.058, 0.043, shinCol, bi('knee' + s));
-      box([an[0], 0.045, 0.045], 0.095, 0.09, 0.26, shoes, bi('ankle' + s));
-      box([an[0], 0.008, 0.045], 0.1, 0.018, 0.27, C(0xf0f0f0), bi('ankle' + s));
+    for(const side of ['L','R']) {
+      const sign=side==='L'?1:-1, sx=sign*sw/W, hip=sign*hw/W;
+      const arm='shoulder'+side,elbow='elbow'+side,wrist='wrist'+side;
+      const upper=look.sleeves==='none'?skin:shirt,lower=look.sleeves==='long'?shirt:skin;
+      const ax=sx+.034*sign, wx=sx+.04*sign;
+      tailor([[.868,.03,.035,wx,.011],[.94,.035,.038,wx],[1.035,.051,.056,ax],[1.097,.052,.054,ax],
+        [1.15,.047,.047,ax,-.01],[1.21,.058,.06,ax],[1.293,.063,.068,sx+.02*sign],
+        [1.377,.065,.069,sx],[1.437,.063,.066,sx],[1.47,.038,.045,sx-.014*sign],[1.48,.002,.003,sx-.022*sign]],
+        lower,arm,elbow,[1.22,1.09],.009);
+      if(look.sleeves!=='none') tailor([[1.213,.063,.064,ax],[1.216,.073,.075,ax],[1.246,.073,.077,ax],
+        [1.31,.075,.082,sx+.02*sign],[1.395,.077,.084,sx],[1.445,.065,.075,sx-.008*sign],
+        [1.47,.045,.052,sx-.026*sign],[1.482,.007,.008,sx-.041*sign]],upper,arm,null,null,.05);
+      const wr=J[wrist];
+      blob([wr[0],wr[1]-.038,.02],.031,.057,.048,skin,bi(wrist),9);
+      for(let k=0;k<4;k++)blob([wr[0]-sign*.009,wr[1]-.093,.054-.021*k],.014,.042-.003*k,.011,skin,bi(wrist),6);
+      blob([wr[0]-sign*.023,wr[1]-.043,.061],.016,.036,.018,skin,bi(wrist),7);
+      if(hero) {
+        tailor([[1.22,.074,.076,ax],[1.235,.074,.078,ax]],collar,arm,null,null,.019);
+        tailor([[1.238,.075,.078,ax],[1.245,.075,.078,ax]],C(0xe4c89e),arm,null,null,.018);
+      }
+      if(hero&&sign>0)blob([wr[0],wr[1]+.032,.003],.047,.022,.046,C(0x44372b),bi(elbow),12);
+      const up='hip'+side,knee='knee'+side,foot='ankle'+side;
+      tailor([[.088,.057,.063,hip],[.135,.069,.078,hip],[.151,.06,.071,hip],[.177,.066,.072,hip],
+        [.23,.061,.068,hip],[.346,.074,.083,hip,-.014],[.425,.071,.074,hip,-.002],
+        [.48,.064,.073,hip,.01],[.503,.07,.08,hip,.013],[.53,.066,.081,hip,.012],[.582,.074,.085,hip],
+        [.705,.084,.093,hip],[.84,.092,.117,hip,-.013],[.92,.093,.124,hip*.9,-.016],[.97,.081,.097,hip*.85]],
+        look.shorts?skin:pants,up,knee,[.59,.43],look.shorts?0:.048);
+      if(look.shorts)tailor([[.56,.092,.095,hip],[.62,.092,.097,hip],[.84,.104,.129,hip,-.012],[.94,.099,.131,hip*.9,-.014]],pants,up,null,null,.04);
+      if(hero)box([hip*W,.851,-.123],.092,.095,.009,jeans,bi(up),.12);
+      blob([hip*W,.059*H,.046],.061,.055,.139,shoes,bi(foot));
+      blob([hip*W,.027*H,.049],.064,.026,.146,C(0xbab5a8),bi(foot));
+      blob([hip*W,.094*H,-.014],.06,.061,.072,shoes,bi(foot));
     }
 
-    // merge with rigid skin weights
+    // merge with normalized skin weights
     const pos = [], nor = [], col = [], si = [], sw4 = [];
     const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3();
     for (const p of parts) {
@@ -136,7 +207,10 @@ const Humanoid = {
       for (let i = 0; i < P.count; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(p.matrix); pos.push(v.x, v.y, v.z);
         n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(n.x, n.y, n.z);
-        col.push(p.color.r, p.color.g, p.color.b); si.push(p.bone, 0, 0, 0); sw4.push(1, 0, 0, 0);
+        const shade = g.attributes.tone ? g.attributes.tone.getX(i) : 1;
+        const w = p.transition ? U.smooth(p.transition[0],p.transition[1],v.y/H) : 0;
+        col.push(p.color.r*shade,p.color.g*shade,p.color.b*shade);
+        si.push(p.bone,p.child||0,0,0); sw4.push(1-w,w,0,0);
       }
     }
     const geo = new THREE.BufferGeometry();
@@ -169,13 +243,21 @@ const Humanoid = {
 class Rig {
   constructor(look) {
     const r = Humanoid.create(look);
-    this.mesh = r.mesh; this.b = r.bones; this.hipsY = r.rest.hipsY;
+    this.mesh = r.mesh; this.b = r.bones;
+    if (U.hasDOM()) {
+      if (!Rig.shadow) Rig.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.16,.85).rotateX(-Math.PI/2),
+        new THREE.MeshBasicMaterial({map:Tex.radial('feet','rgba(0,0,0,.92)','rgba(0,0,0,0)'),transparent:true,opacity:.8,depthWrite:false}));
+      this.shadow=Rig.shadow.clone();
+      this.shadow.position.y=.024;
+      this.mesh.add(this.shadow);
+    } this.hipsY = r.rest.hipsY;
     this.phase = Math.random() * 6; this.blend = 0; this.dead = 0; this.deathDir = 1;
     this.aim = 0; this.air = 0; this.swim = 0; this.lean = 0;
   }
   // state: {speed, run, aim, air, swim, dead, panic, sit, t}
   animate(dt, s) {
     const b = this.b, t = s.t || 0;
+    if(this.shadow) this.shadow.visible = !s.air && !s.swim;
     const speed = s.speed || 0;
     const gait = U.clamp(speed / 7, 0, 1);              // 0 walk .. 1 sprint
     this.phase += dt * (speed > 0.2 ? 4.2 + speed * 1.05 : 0);
@@ -198,8 +280,8 @@ class Rig {
     // arms swing opposite to legs
     const armA = U.lerp(0.35, 0.9, gait) * m;
     const breathe = Math.sin(t * 1.8) * 0.02;
-    b.shoulderL.rotation.set(sinP * armA, 0, -0.08 - breathe);
-    b.shoulderR.rotation.set(-sinP * armA, 0, 0.08 + breathe);
+    b.shoulderL.rotation.set(sinP * armA, 0, 0.055 + breathe);
+    b.shoulderR.rotation.set(-sinP * armA, 0, -0.055 - breathe);
     b.elbowL.rotation.set(-0.15 - U.lerp(0.2, 1.3, gait) * m - Math.max(0, -sinP) * 0.3 * m, 0, 0);
     b.elbowR.rotation.set(-0.15 - U.lerp(0.2, 1.3, gait) * m - Math.max(0, sinP) * 0.3 * m, 0, 0);
     // torso

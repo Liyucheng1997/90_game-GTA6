@@ -7,8 +7,8 @@ const PostFX = {
   enabled: false,
   params: {
     exposure: 1.0, bloomStrength: 0.75, bloomThreshold: 0.9, bloomRadius: 0.85,
-    saturation: 1.12, contrast: 1.06, tint: new THREE.Vector3(1.0, 0.98, 0.96),
-    vignette: 0.42, aberration: 0.0016, grain: 0.035,
+    saturation: .96, contrast: 1.04, tint: new THREE.Vector3(1.0, 0.98, 0.96),
+    vignette: 0.31, aberration: 0.00045, grain: 0.017,
     desaturate: 0.0, flash: 0.0, flashColor: new THREE.Vector3(1, 0.1, 0.1), fade: 0.0, speedBlur: 0.0
   },
 
@@ -107,7 +107,7 @@ const PostFX = {
           col = mix(vec3(l), col, saturation * (1.0 - desaturate));
           col = (col - 0.5) * contrast + 0.5;
           // split-tone: warm highlights, teal-violet shadows (the sun-soaked coast look)
-          col += vec3(0.035, 0.01, -0.02) * smoothstep(0.45, 1.0, l) + vec3(-0.01, 0.0, 0.03) * (1.0 - smoothstep(0.0, 0.4, l));
+          col += vec3(0.015, 0.007, -0.008) * smoothstep(0.45, 1.0, l) + vec3(-0.01, 0.0, 0.03) * (1.0 - smoothstep(0.0, 0.4, l));
           col *= 1.0 - vignette * smoothstep(0.08, 0.75, r2 * 1.6);
           col += (hash(uv * res + fract(time) * 100.0) - 0.5) * grain;
           col = mix(col, flashColor, flash * (0.35 + 0.65 * smoothstep(0.05, 0.5, r2)));
@@ -144,6 +144,7 @@ const PostFX = {
 
   render(scene, camera, time) {
     const r = this.renderer;
+    Weather.reflect(r, scene, camera);
     if (!this.enabled) { r.setRenderTarget(null); r.render(scene, camera); return; }
     const p = this.params;
     r.setRenderTarget(this.sceneRT);

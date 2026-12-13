@@ -2,11 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Neon Coast 2.0 — 海滨往事</title>
-<meta name="version" content="2.0.0">
+<title>Neon Coast 3.0 — 海滨往事</title>
+<meta name="version" content="3.0.0">
 <meta name="description" content="浏览器里的开放世界海滨都市动作游戏：HDR 光影、日夜循环、驾驶漂移、警察追捕、程序化电台。">
-<link rel="stylesheet" href="css/style.css?v=2.0.0">
+<link rel="stylesheet" href="css/style.css?v=3.0.0">
 </head>
 <body>
 <div id="hud">
@@ -53,6 +54,7 @@
       <div class="pkeys">
         <p><kbd>WASD</kbd> 移动 / 驾驶 <kbd>Shift</kbd> 奔跑 <kbd>Space</kbd> 跳 / 手刹</p>
         <p><kbd>F</kbd> 上下车 <kbd>右键</kbd> 瞄准 <kbd>左键</kbd> 开火 / 出拳 <kbd>1 2 3</kbd> <kbd>Q E</kbd> 滚轮 换武器</p>
+        <p><kbd>Y</kbd> 切换天气 <kbd>T</kbd> 前进一小时 <kbd>Shift + T</kbd> 后退一小时</p>
         <p><kbd>R</kbd> 换电台 <kbd>H</kbd> 喇叭 <kbd>M</kbd> 地图 <kbd>V</kbd> 镜头远近 <kbd>N</kbd> 静音</p>
       </div>
     </div>
@@ -60,11 +62,11 @@
 </div>
 
 <div id="start">
-  <div class="sunset"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="imprint"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 36a27 27 0 1 1 54 0M3 42Q17 36 31 42T61 42M8 50Q17 46 31 51T56 51M18 58Q23 56 33 59T46 59"/></svg> ATLANTIC　 /　 FL</div>
   <div class="menu">
-    <div class="eyebrow">A SUN-SOAKED CRIME STORY</div>
+    <div class="eyebrow">O C E A N　D R I V E　 /　 海 滨 往 事</div>
     <div class="logo"><span class="l1">NEON</span><span class="l2">COAST</span></div>
-    <div class="sub">海滨往事 · 2.0 · 日落之后，城市属于你</div>
+    <div class="sub">日 落 之 后 ， 城 市 属 于 你</div>
     <div id="loader"><div id="loadbar"></div></div>
     <div id="loadlabel">载入中</div>
     <div class="buttons">
@@ -79,30 +81,32 @@
         </select>
       </label>
     </div>
-    <p class="hint">鼠标转视角（点击画面锁定鼠标），<kbd>Esc</kbd> 暂停。耳机体验更好：引擎、警笛和电台全部实时合成。</p>
+    <p class="hint"><kbd>WASD</kbd> 移动　<kbd>F</kbd> 上车　<kbd>Esc</kbd> 暂停</p>
     <p id="loaderr"></p>
   </div>
-  <div class="credit">原创独立作品 · 所有模型、贴图、音乐都由代码实时生成 · 与 Rockstar Games 无关</div>
+  <div class="credit">NEON COAST　 /　 03　　·　　程序化海滨都市</div>
 </div>
 
 <!-- Three.js r128 (MIT) -->
 <script src="vendor/three.min.js"></script>
-<script src="js/core/util.js?v=2.0.0"></script>
-<script src="js/render/postfx.js?v=2.0.0"></script>
-<script src="js/render/sky.js?v=2.0.0"></script>
-<script src="js/render/textures.js?v=2.0.0"></script>
-<script src="js/render/water.js?v=2.0.0"></script>
-<script src="js/world/world.js?v=2.0.0"></script>
-<script src="js/actors/humanoid.js?v=2.0.0"></script>
-<script src="js/actors/player.js?v=2.0.0"></script>
-<script src="js/actors/vehicle.js?v=2.0.0"></script>
-<script src="js/actors/npc.js?v=2.0.0"></script>
-<script src="js/systems/effects.js?v=2.0.0"></script>
-<script src="js/systems/audio.js?v=2.0.0"></script>
-<script src="js/systems/traffic.js?v=2.0.0"></script>
-<script src="js/systems/police.js?v=2.0.0"></script>
-<script src="js/systems/missions.js?v=2.0.0"></script>
-<script src="js/ui/hud.js?v=2.0.0"></script>
-<script src="js/game.js?v=2.0.0"></script>
+<script src="js/core/util.js?v=3.0.0"></script>
+<script src="js/render/postfx.js?v=3.0.0"></script>
+<script src="js/render/weather.js?v=3.0.0"></script>
+<script src="js/render/sky.js?v=3.0.0"></script>
+<script src="js/render/textures.js?v=3.0.0"></script>
+<script src="js/render/water.js?v=3.0.0"></script>
+<script src="js/world/coast.js?v=3.0.0"></script>
+<script src="js/world/world.js?v=3.0.0"></script>
+<script src="js/actors/humanoid.js?v=3.0.0"></script>
+<script src="js/actors/player.js?v=3.0.0"></script>
+<script src="js/actors/vehicle.js?v=3.0.0"></script>
+<script src="js/actors/npc.js?v=3.0.0"></script>
+<script src="js/systems/effects.js?v=3.0.0"></script>
+<script src="js/systems/audio.js?v=3.0.0"></script>
+<script src="js/systems/traffic.js?v=3.0.0"></script>
+<script src="js/systems/police.js?v=3.0.0"></script>
+<script src="js/systems/missions.js?v=3.0.0"></script>
+<script src="js/ui/hud.js?v=3.0.0"></script>
+<script src="js/game.js?v=3.0.0"></script>
 </body>
 </html>

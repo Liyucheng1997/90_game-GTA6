@@ -49,6 +49,7 @@ const Game = {
     this.bindInput();
     this.introT = 0;
     Env.update(0, this.player.pos, true);
+    Env.streetProbe(this.heroCar.pos,this.scene,this.cars);
     this.renderer.compile(this.scene, this.camera);
     this.updateIntroCamera(0);
     PostFX.render(this.scene, this.camera, 0);
@@ -73,24 +74,39 @@ const Game = {
 
     await step(30, '生成海滨城（街区、道路、建筑）');
     World.build(this.scene, this.quality);
+    Weather.init(this.scene, this.quality);
     await step(55, '种棕榈树、点亮霓虹');
     Effects.init(this.scene);
 
     await step(65, '主角与车辆');
     this.player = new Character(this.scene);
-    this.spawnPoint = new THREE.Vector3(-World.half - 11, 0, -60);
+    this.spawnPoint = new THREE.Vector3(-World.half - 9.55, 0, -56.75);
     this.player.pos.copy(this.spawnPoint); this.player.pos.y = World.groundAt(this.player.pos.x, this.player.pos.z);
-    this.player.yaw = Math.PI / 2;
+    this.player.yaw = .52;
     this.player.onLand = (v) => { if (v > 20) this.hurt((v - 20) * 4, null); };
-    this.heroCar = new Vehicle(this.scene, -World.half - 4.5, -54, 0, 0xf27fa6, 'sport');
+    this.heroCar = new Vehicle(this.scene, -World.half - 4.5, -54, 0, 0xdb547c, 'sport');
     this.heroCar.ai = null; this.heroCar.mission = true; this.heroCar.name = 'Stallion';
     Traffic.init(this, Q.traffic);
     Traffic.cars = this.cars = [this.heroCar];
     this.spawnParked();
     await step(78, '交通与行人');
-    for (let i = 0; i < Q.traffic; i++) { const p = World.randomRoadPoint(); if (Math.hypot(p.x - this.player.pos.x, p.z - this.player.pos.z) > 25) this.cars.push(Traffic.spawnAt(p)); }
+    for (let i = 0; i < Q.traffic; i++) {
+      // Populate the actual starting district before the first frame.
+      const z = [-185,-133,-101,-41,18,70,114][i];
+      const p = z === undefined ? World.randomRoadPoint() :
+        { x: -World.half+2.1, z, dir: Math.PI, axis:'z', line:0, sgn:-1, lane:2.1 };
+      if (Math.hypot(p.x - this.player.pos.x, p.z - this.player.pos.z) > 25 &&
+          this.cars.every(c=>U.dist2(c.pos.x,c.pos.z,p.x,p.z)>64)) this.cars.push(Traffic.spawnAt(p));
+    }
     this.peds = [];
-    for (let i = 0; i < Q.peds; i++) this.peds.push(new Ped(this.scene, 'civ'));
+    for (let i = 0; i < Q.peds; i++) {
+      const ped = new Ped(this.scene, 'civ');
+      if (i < 16) {
+        const block = World.blocks[2 + i%3];
+        ped.place({ block, side:3, x:block.cx-27.8, z:block.cz-24+Math.floor(i/3)*9.4 });
+      } else ped.place(World.randomSidewalkPoint(Math.random,this.player.pos));
+      this.peds.push(ped);
+    }
     Police.init(this);
     this.police = Police.cars;
     await step(88, '任务与界面');
@@ -106,6 +122,10 @@ const Game = {
   spawnParked() {
     // a handful of parked cars along kerbs (stealing these does not draw attention)
     const rng = U.seeded(7);
+    for(const z of [-170,-124,-115,-93,42,110]) {
+      const parked = new Vehicle(this.scene, -297.32,z,Math.PI);
+      parked.ai = null; parked.parked=true;this.cars.push(parked);
+    }
     for (let i = 0; i < 14; i++) {
       const p = World.randomRoadPoint(rng);
       const off = 6.9;
@@ -122,21 +142,22 @@ const Game = {
     Sound.init(); Sound.resume();
     this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {});
     this.running = true; this.menu = false;
-    this.camYaw = this.player.yaw; this.camPitch = 0.2;
-    this.hud.help('<b>WASD</b> 移动 · <b>Shift</b> 奔跑 · <b>F</b> 上车 · 鼠标转视角<br>右键瞄准、左键射击 · <b>R</b> 换电台 · <b>M</b> 地图 · <b>Esc</b> 暂停', 9);
+    this.camYaw = this.player.yaw; this.camPitch = 0.07;
+    this.hud.help('<b>WASD</b> 移动 · <b>F</b> 上车 · 鼠标转视角<br><b>Y</b> 天气 · <b>T</b> 时间 · <b>Esc</b> 全部操作', 7);
     this.hud.zone(World.zoneName(this.player.pos.x, this.player.pos.z));
     this.clock.getDelta();
     this.loop();
   },
   resetProgress() { this.cash = 0; Missions.index = 0; Missions.completed = 0; this.player.owned.smg = false; },
 
-  // cinematic drone shot behind the title screen
+  // Street-level title screen
   menuLoop() {
     if (this.running) return;
     requestAnimationFrame(() => this.menuLoop());
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.introT += dt;
-    Env.update(dt * 0.4, this.player.pos);
+    Env.update(0, this.player.pos);
+    Env.uniforms.time.value += dt;
     World.update(dt, this.introT); Water.update(dt, this.scene);
     Traffic.update(dt, this.aiCtx()); Signals.update(dt);
     for (const p of this.peds) p.update(dt, this.pedCtx());
@@ -145,17 +166,17 @@ const Game = {
     PostFX.render(this.scene, this.camera, this.introT);
   },
   updateIntroCamera() {
-    // slow drone pass over the surf, looking back at the beachfront skyline
-    const t = this.introT * 0.035, z = Math.sin(t) * 180 - 20;
-    this.camera.position.set(World.shoreX + 14 + Math.sin(t * 1.7) * 8, 15 + Math.sin(t * 0.8) * 4, z);
-    this.camera.lookAt(-World.half + 30, 16, z + 60 + Math.cos(t) * 30);
+    // Curbside dolly shot overlooking the promenade.
+    const t = this.introT * 0.09;
+    this.camera.position.set(-311.45 + Math.sin(t)*.34, 1.42 + .17*Math.sin(t), -48.55 + Math.sin(t*1.45)*.38);
+    this.camera.lookAt(-310.7, 1.79, -55);
   },
 
   // ---------------- input ----------------
   inputKey(e) {
     // physical codes stay stable under IME composition and keyboard layout changes
     const controls = {
-      KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyF: 'f', KeyM: 'm', KeyR: 'r', KeyH: 'h', KeyV: 'v', KeyN: 'n', KeyE: 'e', KeyQ: 'q', KeyG: 'g',
+      KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyF: 'f', KeyM: 'm', KeyR: 'r', KeyH: 'h', KeyV: 'v', KeyN: 'n', KeyE: 'e', KeyQ: 'q', KeyG: 'g', KeyY: 'y', KeyT: 't',
       ArrowUp: 'w', ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd',
       Digit1: '1', Digit2: '2', Digit3: '3',
       Space: ' ', ShiftLeft: 'shift', ShiftRight: 'shift', Escape: 'escape', Tab: 'tab', ControlLeft: 'ctrl'
@@ -172,6 +193,8 @@ const Game = {
       if (this.paused) return;
       this.keys[k] = true;
       if (e.repeat) return;
+      if (k === 'y') { Weather.change(); this.hud.notify(Weather.names[Weather.mode]); }
+      if (k === 't') { Env.hours = (Env.hours + (e.shiftKey ? 23 : 1)) % 24; Env.envTimer = 0; }
       if (k === 'f') this.toggleCar();
       if (k === ' ' && !this.driving) this.player.jump();
       if (k === 'm' || k === 'tab') this.hud.toggleMap(!this.hud.bigOpen);
@@ -476,6 +499,7 @@ const Game = {
     if (pauseEl) pauseEl.hidden = true;
     dt = Math.min(dt, 0.05) * this.timeScale;
     this.update(dt);
+    Env.streetProbe(this.focusPos(),this.scene,this.cars);
     PostFX.render(this.scene, this.camera, this.elapsed);
   },
 
@@ -527,6 +551,7 @@ const Game = {
     Missions.update(dt);
     this.updateCarEffects(dt);
 
+    Weather.update(dt);
     Env.update(dt, focus);
     World.update(dt, this.elapsed);
     Water.update(dt, this.scene);
@@ -617,7 +642,7 @@ const Game = {
       this.headlight.position.set(car.pos.x + f.x * car.halfL, car.pos.y + 0.9, car.pos.z + f.z * car.halfL);
       this.headlight.target.position.set(car.pos.x + f.x * 30, car.pos.y - 1, car.pos.z + f.z * 30);
     }
-    if (VehicleKit.mats) VehicleKit.mats.cone.opacity = Env.lights * 0.9;
+    if (VehicleKit.mats) VehicleKit.mats.cone.opacity = Env.lights * (0.32 + Weather.rain*.43);
   },
 
   checkRunOver() {

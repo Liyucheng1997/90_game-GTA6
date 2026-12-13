@@ -27,6 +27,14 @@ const Sound = {
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.05); },
   setVolume(v) { this.volume = v; if (this.master && !this.muted) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); },
 
+  thunder() {
+    if (!this.ctx || !this.sfx) return;
+    const c = this.ctx, t = c.currentTime, src = this.noise(), f = c.createBiquadFilter(), gain = c.createGain();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(320, t); f.frequency.exponentialRampToValueAtTime(65, t+3);
+    gain.gain.setValueAtTime(0,t); gain.gain.linearRampToValueAtTime(1.5,t+.09);
+    gain.gain.exponentialRampToValueAtTime(.002,t+3.6);
+    src.connect(f).connect(gain).connect(this.sfx); src.start(); src.stop(t+3.7);
+  },
   makeNoise(sec) {
     const c = this.ctx, b = c.createBuffer(1, c.sampleRate * sec, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -64,6 +72,9 @@ const Sound = {
     surf.f.type = 'lowpass'; surf.f.frequency.value = 600; surf.g.gain.value = 0;
     surf.lfo.frequency.value = 0.11; surf.lg.gain.value = 300; surf.lfo.connect(surf.lg).connect(surf.f.frequency); surf.lfo.start();
     surf.src.connect(surf.f).connect(surf.g).connect(this.sfx); surf.src.start();
+    const rain = this.rain = { src: this.noise(), f: c.createBiquadFilter(), g: c.createGain() };
+    rain.f.type = 'bandpass'; rain.f.frequency.value = 3800; rain.f.Q.value = .44; rain.g.gain.value = 0;
+    rain.src.connect(rain.f).connect(rain.g).connect(this.sfx); rain.src.start();
     const city = this.city = { src: this.noise(), f: c.createBiquadFilter(), g: c.createGain() };
     city.f.type = 'lowpass'; city.f.frequency.value = 260; city.g.gain.value = 0.05;
     city.src.connect(city.f).connect(city.g).connect(this.sfx); city.src.start();
@@ -95,6 +106,7 @@ const Sound = {
       e.g.gain.setTargetAtTime(0, t, 0.15); this.squeal.g.gain.setTargetAtTime(0, t, 0.05); this.wind.g.gain.setTargetAtTime(0, t, 0.2);
     }
     this.surf.g.gain.setTargetAtTime(U.clamp(1 - state.shoreDist / 90, 0, 1) * 0.16, t, 0.3);
+    this.rain.g.gain.setTargetAtTime(Weather.rain * (state.driving ? .055 : .13), t, .2);
     this.city.g.gain.setTargetAtTime(state.shoreDist > 60 ? 0.05 : 0.025, t, 0.5);
     const sd = state.sirenDist;
     this.siren.g.gain.setTargetAtTime(sd < 200 ? U.clamp(1 - sd / 200, 0, 1) * 0.11 : 0, t, 0.1);

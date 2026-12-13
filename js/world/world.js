@@ -19,7 +19,7 @@ const World = {
 
   build(scene, quality = 'high') {
     this.group = new THREE.Group();
-    this.colliders = []; this.ramps = []; this.blocks = []; this.lots = []; this.palms = []; this.lamps = []; this.signals = []; this.signs = []; this.billboards = []; this.pier = null;
+    this.colliders = []; this.ramps = []; this.blocks = []; this.lots = []; this.palms = []; this.lamps = []; this.signals = []; this.billboards = []; this.pier = null;
     this.anim = [];
     const rnd = this.rnd = U.seeded(1986);
     const cell = this.CELL, span = this.GRID * cell;
@@ -30,6 +30,7 @@ const World = {
     this.lines = []; for (let i = 0; i <= this.GRID; i++) this.lines.push(-this.half + i * cell);
 
     this.makeMaterials();
+    Coast.materials(this.mats);
     const B = this.batches = {};
     const batch = (k) => B[k] || (B[k] = new GeoBatch());
 
@@ -47,7 +48,9 @@ const World = {
       mesh.name = 'batch_' + k;
       this.group.add(mesh);
     }
+    Coast.dress(this.group);
     this.buildStreetFurniture();
+    Coast.promenade(this.group);
     this.buildPalms();
     if (typeof Water !== 'undefined' && typeof Env !== 'undefined' && Env.uniforms) Water.build(this.group, this.shoreX, span);
     scene.add(this.group);
@@ -64,7 +67,7 @@ const World = {
       return typeof Env !== 'undefined' && Env.night ? Env.night(m, style === 'shop' ? 1.3 : 1.0, 0.0) : m;
     };
     const road = Tex.road(), isect = Tex.intersection(), sw = Tex.sidewalk(), sand = Tex.sand();
-    const neon = (hex) => { const m = std({ color: 0x111111, emissive: hex, roughness: 0.4 }); return typeof Env !== 'undefined' && Env.night ? Env.night(m, 6, 1.2) : m; };
+    const neon = (hex) => { const m = std({ color: 0x111111, emissive: U.C(hex), roughness: 0.4 }); return typeof Env !== 'undefined' && Env.night ? Env.night(m, 6, 1.2) : m; };
     this.mats = {
       ground: std({ map: tx(Tex.grass()), color: U.C(0x9fae86), roughness: 1, vertexColors: true }),
       grass: std({ map: tx(Tex.grass()), color: U.C(0xc6dbb0), roughness: 1, vertexColors: true }),
@@ -73,7 +76,6 @@ const World = {
       sidewalk: std({ map: tx(sw), normalMap: sw ? sw.userData.normal : null, roughness: 0.9, vertexColors: true }),
       sand: std({ map: tx(sand), normalMap: sand ? sand.userData.normal : null, roughness: 1, vertexColors: true }),
       roof: std({ map: tx(Tex.roof()), roughness: 0.95, vertexColors: true }),
-      deco: facade('deco', { roughness: 0.7 }),
       glass: facade('glass', { roughness: 0.08, metalness: 0.9, envMapIntensity: 1.4 }),
       apartment: facade('apartment', { roughness: 0.85 }),
       shop: facade('shop', { roughness: 0.6 }),
@@ -82,7 +84,7 @@ const World = {
       wood: std({ color: U.C(0xa07a58), roughness: 0.9, vertexColors: true }),
       neonPink: neon(0xff3fa4), neonCyan: neon(0x2ef2ff), neonViolet: neon(0x9b5cff), neonAmber: neon(0xffa23a)
     };
-    if (this.mats.road.normalMap) this.mats.road.normalScale.set(0.6, 0.6);
+    if (this.mats.road.normalMap) this.mats.road.normalScale.set(0.35, 0.35);
   },
 
   // ---------------- ground ----------------
@@ -190,6 +192,7 @@ const World = {
     const floors = 12 + Math.floor(rnd() * 26), h = floors * 3.5;
     const style = rnd() < 0.72 ? 'glass' : 'apartment';
     const col = style === 'glass' ? this.tint([0xb8d4e8, 0xd0dcd8, 0xc8c0d8, 0xa8c8c8][Math.floor(rnd() * 4)]) : this.tint(0xf0e6dc);
+    Coast.podium(cx,cz,w+2,d+2,6,batch);
     // podium with shops
     batch('shop').box(cx, this.CURB, cz, w + 2, 6, d + 2, { uv: 14, uvy: 6, top: false, vOffset: -this.CURB / 6, color: this.tint(0xf4ece4) });
     batch('roof').box(cx, 6 + this.CURB, cz, w + 2, 0.4, d + 2, { uv: 8, sides: true, color: this.tint(0xd8d0c8) });
@@ -197,6 +200,7 @@ const World = {
     const tiers = h > 70 ? 3 : 2;
     for (let t = 0; t < tiers; t++) {
       const th = t === tiers - 1 ? left : left * (0.55 + rnd() * 0.15);
+      Coast.skyline(cx,cz,cw,cd,y,th,batch,true);
       batch(style).box(cx, y, cz, cw, th, cd, { uv: 14, top: false, vOffset: -y / 14, color: col });
       batch('roof').box(cx, y + th, cz, cw + 0.6, 0.6, cd + 0.6, { uv: 8, color: this.tint(0xc0c4c8) });
       y += th + 0.6; left -= th; cw = this.snap(cw * 0.78, 1.75); cd = this.snap(cd * 0.78, 1.75);
@@ -210,7 +214,6 @@ const World = {
     // neon crown line on some towers
     if (rnd() < 0.5) {
       const k = U.pick(['neonCyan', 'neonViolet', 'neonPink']);
-      const ny = 6.4 + h * 0.6;
       batch(k).box(cx, y - 1.2, cz, cw / 0.78 + 0.8, 0.25, cd / 0.78 + 0.8, { top: false });
     }
     this.addCollider(cx, cz, w + 2, d + 2, y);
@@ -223,25 +226,7 @@ const World = {
     const floors = 3 + Math.floor(rnd() * 4), h = floors * 3.5 + 4.5;
     w = this.snap(w, 1.75); d = this.snap(d, 1.75);
     const col = this.tint(pastel, 0.02);
-    batch('shop').box(cx, this.CURB, cz, w, 4.5, d, { uv: 14, uvy: 4.5, top: false, vOffset: -this.CURB / 4.5, color: this.tint(0xfff6ee) });
-    batch('deco').box(cx, 4.5 + this.CURB, cz, w, h - 4.5, d, { uv: 14, top: false, vOffset: -(4.5 + this.CURB) / 14, color: col });
-    const top = h + this.CURB;
-    batch('roof').box(cx, top, cz, w + 0.8, 0.5, d + 0.8, { uv: 8, color: this.tint(0xf4f0ea) });
-    // art-deco vertical fin + stepped parapet
-    const finX = cx - w / 2 - 0.2, fh = h + 6;
-    batch('trim').box(finX, this.CURB + 4.5, cz, 0.8, fh - 4.5, 3.4, { color: this.tint(0xfff8f0) });
-    batch('trim').box(cx, top + 0.5, cz, w * 0.35, 2.6, d * 0.5, { color: col });
-    batch('trim').box(cx, top + 3.1, cz, w * 0.2, 1.6, d * 0.3, { color: this.tint(0xfff8f0) });
-    // horizontal eyebrow ledges (deco "eyebrows")
-    for (let f = 1; f < floors; f++) batch('trim').box(cx, 4.5 + this.CURB + f * 3.5 - 0.2, cz, w + 0.9, 0.22, d + 0.9, { color: this.tint(0xffffff) });
-    // neon outlines
-    const neonKey = ['neonPink', 'neonCyan', 'neonViolet', 'neonAmber'][idx % 4];
-    batch(neonKey).box(cx, top + 0.55, cz, w + 1.0, 0.16, d + 1.0, { top: false });
-    batch(neonKey).box(finX - 0.42, this.CURB + 6, cz, 0.1, fh - 7, 0.14, { top: false });
-    const names = ['PALM HOTEL', 'OCEAN CLUB', 'PARADISO', 'SUNSET MOTEL', 'CAFE 86', 'FLAMINGO', 'LA PLAYA', 'STARLITE', 'CORAL INN', 'NEPTUNE'];
-    const signX = facingOcean ? cx - w / 2 - 0.12 : cx + w / 2 + 0.12;
-    this.signs.push({ x: signX, y: this.CURB + 5.6, z: cz + d * 0.24, label: names[idx % names.length], hue: [330, 180, 280, 35, 200][idx % 5], yaw: facingOcean ? -Math.PI / 2 : Math.PI / 2, w: Math.min(d * 0.42, 9) });
-    // awning-covered café tables would go here; keep the collider
+    Coast.hotel(cx,cz,w,d,floors,col,idx,batch,facingOcean);
     this.addCollider(cx, cz, w + 1.6, d, h + 6);
     this.lots.push({ cx, cz, w, d, h, style: 'deco' });
   },
@@ -252,6 +237,8 @@ const World = {
     const floors = 4 + Math.floor(rnd() * 8), h = floors * 3.5 + 4.5;
     const col = this.tint([0xf2e6d8, 0xe8d8cc, 0xdce4e8, 0xf0dccc, 0xe0e8d8][Math.floor(rnd() * 5)]);
     batch('shop').box(cx, this.CURB, cz, w, 4.5, d, { uv: 14, uvy: 4.5, top: false, vOffset: -this.CURB / 4.5, color: this.tint(0xf0e8e0) });
+    Coast.podium(cx,cz,w,d,4.5,batch);
+    Coast.skyline(cx,cz,w,d,4.7,h-4.5,batch,false);
     batch('apartment').box(cx, 4.5 + this.CURB, cz, w, h - 4.5, d, { uv: 14, top: false, vOffset: -(4.5 + this.CURB) / 14, color: col });
     batch('roof').box(cx, h + this.CURB, cz, w + 0.5, 0.5, d + 0.5, { uv: 8, color: this.tint(0xc8c0b8) });
     batch('metal').box(cx - w * 0.2, h + this.CURB + 0.5, cz, 2.5, 1.8, 2.5, { color: new THREE.Color(1, 1, 1) });
@@ -326,7 +313,7 @@ const World = {
     batch('trim').box(px0 - plen / 2, 2.0, pz - 3.4, plen, 0.9, 0.18, { color: this.tint(0xffffff) });
     batch('trim').box(px0 - plen / 2, 2.0, pz + 3.4, plen, 0.9, 0.18, { color: this.tint(0xffffff) });
     this.pier = { minX: px0 - plen, maxX: px0, minZ: pz - 3.5, maxZ: pz + 3.5, y: 2.0 };
-    this.ramp(px0 + 6, pz, -Math.PI / 2, 12, 6.6, 1.95);   // boardwalk access ramp
+    this.ramp(px0 + 6, pz, -Math.PI / 2, 12, 6.6, 2 - this.beachHeight(px0 + 6));   // boardwalk access ramp
     this.ramp(this.shoreX + 55, -120, -Math.PI / 2, 12, 6, 3.2);
   },
 
@@ -340,7 +327,7 @@ const World = {
       for (let j = 0; j < L.length - 1; j++) {
         for (let k = 0; k < 2; k++) {
           const t = L[j] + R + 14 + k * 30;
-          spots.push({ x: p + (k ? R + 1 : -R - 1), z: t, yaw: k ? -Math.PI / 2 : Math.PI / 2 });
+          if(li!==0) spots.push({ x: p + (k ? R + 1 : -R - 1), z: t, yaw: k ? -Math.PI / 2 : Math.PI / 2 });
           spots.push({ x: t, z: p + (k ? R + 1 : -R - 1), yaw: k ? Math.PI : 0 });
         }
       }
@@ -397,15 +384,6 @@ const World = {
     this.signalHeads = heads; this.signalList = sig;
     this.group.add(posts, heads);
 
-    // neon signs (vertical blade signs on deco hotels)
-    for (const s of this.signs || []) {
-      const t = Tex.sign(s.label, s.hue) || {};
-      const mat = new THREE.MeshStandardMaterial({ map: t.map || null, emissiveMap: t.emissive || null, emissive: 0xffffff, roughness: 0.5, color: t.map ? 0xffffff : 0x332233 });
-      if (Env.night) Env.night(mat, 3.2, 0.9);
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.w / 4), mat);
-      sign.position.set(s.x, s.y, s.z); sign.rotation.y = s.yaw;
-      this.group.add(sign);
-    }
     // rooftop billboards
     for (const b of this.billboards || []) {
       const map = Tex.billboard(b.i);
@@ -440,39 +418,54 @@ const World = {
     }
   },
 
-  // Instanced palms with a curved trunk and alpha-tested fronds that sway in the wind.
+  // Instanced palms with a curved trunk and individual leaflets that sway in the wind.
   buildPalms() {
     const list = this.palms; if (!list.length) return;
-    const trunkParts = [];
-    const segs = 7;
-    for (let i = 0; i < segs; i++) {
-      const g = new THREE.CylinderGeometry(0.2 - i * 0.012, 0.24 - i * 0.012, 1.25, 7);
-      const bend = Math.pow(i / segs, 2) * 0.9;
-      trunkParts.push({ geo: g, matrix: new THREE.Matrix4().makeRotationZ(-0.06 * i).setPosition(bend, 0.62 + i * 1.2, 0) });
-      const ring = new THREE.TorusGeometry(0.235 - i * 0.012, 0.018, 3, 8).rotateX(Math.PI / 2);
-      trunkParts.push({ geo: ring, matrix: new THREE.Matrix4().makeRotationZ(-0.06 * i).setPosition(bend, 0.1 + i * 1.2, 0) });
+    // Taper and bend a single ringed trunk instead of stacking cylinders.
+    const topX=.78,topY=8.4;
+    const trunkGeo=new THREE.CylinderGeometry(.13,.25,topY,12,104);
+    const tp=trunkGeo.attributes.position, bark=[];
+    for(let i=0;i<tp.count;i++){
+      const y=tp.getY(i)+topY*.5, t=y/topY;
+      const ridge=1+.017*Math.sin(y*23)+.38*Math.exp(-y*3.6);
+      tp.setXYZ(i,tp.getX(i)*ridge+t*t*topX,y,tp.getZ(i)*ridge);
+      const v=.36+.079*Math.sin(y*19)+.086*Math.sin(y*38)+t*.09+.06*Math.sin(i*31.7);
+      bark.push(v*.49,v*.35,v*.242);
     }
-    const trunkGeo = mergeGeometries(trunkParts);
-    const topX = Math.pow((segs - 1) / segs, 2) * 0.9 + 0.1, topY = segs * 1.2;
-    const frondParts = [];
-    const nF = 11;
-    for (let i = 0; i < nF; i++) {
-      // a drooping strip: 6 segments bending down
-      const pg = new THREE.PlaneGeometry(1.6, 4.6, 1, 6);
-      const p = pg.attributes.position;
-      for (let k = 0; k < p.count; k++) {
-        const y = p.getY(k) + 2.3, t = y / 4.6;
-        p.setXYZ(k, p.getX(k) * (0.35 + Math.sin(t * Math.PI) * 0.8), -t * t * 2.4 + t * 0.9, y * 0.95);
+    trunkGeo.setAttribute('color',new THREE.Float32BufferAttribute(bark,3));
+    trunkGeo.computeVertexNormals();
+    const trunkMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});
+    // Individual pinnae on a curved midrib, with split tips and irregular lengths.
+    const rng=U.seeded(501), xyz=[], colors=[], idx=[];
+    const vertex=(x,y,z,c)=>{xyz.push(x,y,z);colors.push(c.r,c.g,c.b);return xyz.length/3-1;};
+    const leaves=this.quality==='low'?13:21, steps=this.quality==='low'?15:25;
+    for(let i=0;i<leaves;i++){
+      const a=i*2.4, dx=Math.sin(a),dz=Math.cos(a), slope=1.3+4.8*rng(), len=2.7+rng()*1.8;
+      const green=U.C(i%7===0?0x81713f:0x537839).multiplyScalar(.36+rng()*.69);
+      const rib=U.C(0x877446);
+      const point=(t,side,down,c)=>vertex(topX+dx*len*t+dz*side,topY+slope*t-4.1*t*t-down,dz*len*t-dx*side,c);
+      let prev;
+      for(let j=0;j<=steps;j++) {
+        const t=j/steps, width=.042-.038*t, p=point(t,-width,0,rib),q=point(t,width,0,rib);
+        if(prev)idx.push(prev[0],prev[1],q,prev[0],q,p);
+        prev=[p,q];
+        if(j<2||j===steps)continue;
+        for(const s of [-1,1]){
+          const lenLeaf=(.18+.56*Math.sin(t*Math.PI))*(.62+rng()*.5), end=s*lenLeaf;
+          const droop=lenLeaf*(.42+.7*rng()), offset=.055+.035*rng();
+          const c=green.clone().multiplyScalar(.65+rng()*.68);
+          const u=point(t-.026,0,0,c),v=point(t+.022,0,0,c);
+          const m=point(t+offset*.38-.016,end*.52,droop*.26,c),n=point(t+offset*.38+.02,end*.52,droop*.26,c);
+          const tip=point(t+offset,end,droop,c);
+          idx.push(u,v,n,u,n,m,m,n,tip);
+        }
       }
-      pg.computeVertexNormals();
-      const a = i / nF * Math.PI * 2 + (i % 2) * 0.2, tilt = (i % 3) * 0.12;
-      const mtx = new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(-0.25 - tilt)).setPosition(topX, topY, 0);
-      frondParts.push({ geo: pg, matrix: mtx });
     }
-    const frondGeo = mergeGeometries(frondParts);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: U.C(0x8f8272), roughness: 0.95 });
-    const frondTex = Tex.frond();
-    const frondMat = new THREE.MeshStandardMaterial({ map: frondTex, color: frondTex ? 0xffffff : U.C(0x3c6b3a), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, transparent: false });
+    const frondGeo=new THREE.BufferGeometry();
+    frondGeo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    frondGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    frondGeo.setIndex(idx);frondGeo.computeVertexNormals();
+    const frondMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.81});
     this.windUniform = { value: 0 };
     const wind = this.windUniform;
     frondMat.onBeforeCompile = (sh) => {
@@ -495,15 +488,17 @@ const World = {
       q.setFromEuler(e.set(0, this.rnd() * Math.PI * 2, 0));
       m.compose(v.set(p.x, p.y || this.groundAt(p.x, p.z), p.z), q, s.setScalar(p.s));
       trunks.setMatrixAt(i, m); fronds.setMatrixAt(i, m);
-      fronds.setColorAt(i, new THREE.Color().setHSL(0.24 + this.rnd() * 0.06, 0.45, 0.68 + this.rnd() * 0.12));
+      fronds.setColorAt(i,new THREE.Color().setScalar(.69+this.rnd()*.44));
     });
     trunks.castShadow = fronds.castShadow = true;
     this.group.add(trunks, fronds);
   },
 
   update(dt, elapsed) {
+    Coast.night.value = Env.lights;
+    Coast.light.opacity = Env.lights*.31;
     if (this.windUniform) this.windUniform.value = elapsed;
-    if (this.poolMat && typeof Env !== 'undefined') { this.poolMat.opacity = Env.lights * 0.55; this.poolMat.visible = Env.lights > 0.02; }
+    if (this.poolMat && typeof Env !== 'undefined') { this.poolMat.opacity = Env.lights * 0.17; this.poolMat.visible = Env.lights > 0.02; }
     if (this.beacons) { const on = (elapsed % 1.6) < 0.2; for (const b of this.beacons) b.visible = on; }
   },
 
@@ -518,9 +513,9 @@ const World = {
     else if (x <= -this.half - R - 7) g = this.beachHeight(x);
     if (this.pier && x > this.pier.minX && x < this.pier.maxX && z > this.pier.minZ && z < this.pier.maxZ) g = Math.max(g, this.pier.y);
     for (const r of this.ramps) {
-      const dx = x - r.x, dz = z - r.z, c = Math.cos(-r.yaw), s = Math.sin(-r.yaw);
-      const lx2 = dx * c + dz * s, lz2 = -dx * s + dz * c;  // local frame (inverse yaw rotation)
-      if (Math.abs(lx2) < r.wid / 2 && Math.abs(lz2) < r.len / 2) g = Math.max(g, r.base + (lz2 + r.len / 2) / r.len * r.h);
+      const dx = x - r.x, dz = z - r.z, c = Math.cos(r.yaw), s = Math.sin(r.yaw);
+      const lx2 = dx * c - dz * s, lz2 = dx * s + dz * c;  // local frame (inverse yaw rotation)
+      if (Math.abs(lx2) <= r.wid / 2 && Math.abs(lz2) <= r.len / 2) g = Math.max(g, r.base + (lz2 + r.len / 2) / r.len * r.h);
     }
     return g;
   },

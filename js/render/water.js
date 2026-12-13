@@ -10,6 +10,7 @@ const Water = {
     geo.rotateX(-Math.PI / 2);
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
+        reflectOn: { value: 0 }, reflected: { value: null }, mirrorVP: { value: new THREE.Matrix4() },
         time: { value: 0 }, sunDir: Env.uniforms.sunDir, sunColor: Env.uniforms.sunColor, zenith: Env.uniforms.zenith, horizon: Env.uniforms.horizon,
         night: Env.uniforms.night, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0.002 }, shoreX: { value: shoreX }
       },
@@ -29,6 +30,7 @@ const Water = {
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: `
+        uniform float reflectOn; uniform sampler2D reflected; uniform mat4 mirrorVP;
         uniform float time, night, fogDensity, shoreX; uniform vec3 sunDir, sunColor, zenith, horizon, fogColor;
         varying vec3 vWorld; varying float vDepth;
         float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -61,6 +63,12 @@ const Water = {
           // subsurface glow on wave flanks facing the sun
           body += shallow * 0.35 * max(dot(N, normalize(vec3(sunDir.x, 0.2, sunDir.z))), 0.0) * (1.0 - night);
           vec3 col = mix(body, skyCol(R), fres);
+          if (reflectOn > .5) {
+            vec4 q = mirrorVP * vec4(vWorld.x,.01,vWorld.z,1.);
+            vec2 uv = q.xy/q.w*.5+.5 + g * vec2(.09,.28);
+            vec2 edge = smoothstep(vec2(0.), vec2(.04), min(uv, 1.-uv));
+            col = mix(col, texture2D(reflected, uv).rgb, (.24+.62*fres)*edge.x*edge.y);
+          }
           float spec = pow(max(dot(R, sunDir), 0.0), 380.0) * 18.0 + pow(max(dot(R, sunDir), 0.0), 40.0) * 0.35;
           col += sunColor * spec * (sunDir.y > -0.05 ? 1.0 : 0.0);
           col += vec3(0.6, 0.7, 1.0) * pow(max(dot(R, -sunDir), 0.0), 300.0) * 4.0 * night;   // moon glitter
@@ -69,7 +77,7 @@ const Water = {
           float foam = smoothstep(0.72, 1.0, band) * (1.0 - smoothstep(4.0, 30.0, vDepth));
           foam += (1.0 - smoothstep(0.0, 3.5, vDepth)) * (0.55 + 0.45 * vn(vWorld.xz * 0.8 + time));
           foam *= 0.55 + 0.45 * vn(vWorld.xz * 1.7 - time * 0.4);
-          col = mix(col, vec3(0.85, 0.88, 0.9) * mix(1.0, 0.12, night), clamp(foam, 0.0, 1.0));
+          col = mix(col, vec3(0.74, 0.86, 0.92) * mix(1.0, 0.12, night), clamp(foam, 0.0, 1.0));
           float f = 1.0 - exp(-fogDensity * fogDensity * dist * dist);
           col = mix(col, fogColor, clamp(f, 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);

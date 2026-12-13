@@ -20,20 +20,20 @@ const HUD = {
     const c = Tex.canvas(Math.ceil(x1 - x0), Math.ceil(z1 - z0)); if (!c) return;
     const g = c.getContext('2d');
     const X = (x) => x - x0, Z = (z) => z1 - z;                  // north (+z) up
-    g.fillStyle = '#7f8a74'; g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#2c6f8e'; g.fillRect(0, 0, X(World.shoreX), c.height);
-    g.fillStyle = '#e8d3a6'; g.fillRect(X(World.shoreX), 0, X(-World.half - 8) - X(World.shoreX), c.height);
+    g.fillStyle = '#273533'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#183747'; g.fillRect(0, 0, X(World.shoreX), c.height);
+    g.fillStyle = '#79716a'; g.fillRect(X(World.shoreX), 0, X(-World.half - 8) - X(World.shoreX), c.height);
     for (const b of World.blocks) {
-      g.fillStyle = b.type === 'park' ? '#5f9a5a' : '#b9b3ad';
+      g.fillStyle = b.type === 'park' ? '#305c48' : '#475254';
       g.fillRect(X(b.cx - 30), Z(b.cz + 30), 60, 60);
     }
-    g.fillStyle = '#3a3d48';
+    g.fillStyle = '#a0a9aa';
     for (const p of World.lines) { g.fillRect(X(p - 8), 0, 16, c.height); g.fillRect(X(-World.half - 8), Z(p + 8), c.width, 16); }
-    g.fillStyle = '#2c6f8e'; g.fillRect(0, 0, X(World.shoreX), c.height);
-    g.fillStyle = '#e8d3a6'; g.fillRect(X(World.shoreX), 0, X(-World.half - 8) - X(World.shoreX), c.height);
-    g.fillStyle = '#3a3d48'; g.fillRect(X(-World.half - 8), 0, 16, c.height);
+    g.fillStyle = '#183747'; g.fillRect(0, 0, X(World.shoreX), c.height);
+    g.fillStyle = '#79716a'; g.fillRect(X(World.shoreX), 0, X(-World.half - 8) - X(World.shoreX), c.height);
+    g.fillStyle = '#a0a9aa'; g.fillRect(X(-World.half - 8), 0, 16, c.height);
     for (const l of World.lots) {
-      g.fillStyle = l.style === 'glass' ? '#6d7f95' : l.style === 'deco' ? '#d79fb5' : '#9a8f88';
+      g.fillStyle = l.style === 'glass' ? '#24323c' : l.style === 'deco' ? '#3b3442' : '#2b3038';
       g.fillRect(X(l.cx - l.w / 2), Z(l.cz + l.d / 2), l.w, l.d);
     }
     if (World.pier) { g.fillStyle = '#a07a58'; g.fillRect(X(World.pier.minX), Z(World.pier.maxZ), World.pier.maxX - World.pier.minX, 7); }
@@ -139,7 +139,7 @@ const HUD = {
     this.shownCash = this.shownCash === undefined ? g.cash : this.shownCash + (g.cash - this.shownCash) * U.damp(6, dt);
     if (Math.abs(g.cash - this.shownCash) < 1) this.shownCash = g.cash;
     this.text('cash', '$' + Math.round(this.shownCash).toLocaleString());
-    this.text('clock', U.fmtTime(Env.hours));
+    this.text('clock', Weather.names[Weather.mode] + '  /  ' + U.fmtTime(Env.hours));
     // stars
     const stars = this.$('stars');
     if (stars) {
@@ -150,7 +150,9 @@ const HUD = {
     }
     // weapon
     const P = g.player, W = WEAPONS[P.weapon];
-    this.text('wicon', W.icon); this.text('wname', W.name);
+    this.text('wicon', W.icon);
+    this.$('weapon').hidden = g.driving || P.weapon === 'fist';
+    this.text('wname', W.name);
     this.text('ammo', P.weapon === 'fist' ? '' : `${P.clip[P.weapon]} / ${P.ammo[P.weapon]}`);
     // speedo
     const sp = this.$('speedo');

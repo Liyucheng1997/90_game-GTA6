@@ -1,6 +1,6 @@
 // ================= PROCEDURAL TEXTURES =================
 // Every surface texture is painted on a canvas at load: asphalt with lane markings, sidewalk
-// tiles, sand, facades (colour + night emissive + normal map), palm fronds, neon signs, particles.
+// tiles, sand, facades (colour + night emissive + normal map), billboards and particles.
 // In headless tests (no DOM) every generator returns null and materials fall back to flat colour.
 
 const Tex = {
@@ -39,7 +39,7 @@ const Tex = {
   // Sobel normal map from a canvas' luminance
   normalFrom(c, strength = 2) {
     if (!c) return null;
-    const w = c.width, h = c.height, src = c.getContext('2d').getImageData(0, 0, w, h).data;
+    const w = c.width, h = c.height, src = c.getContext('2d', {willReadFrequently:true}).getImageData(0, 0, w, h).data;
     const out = this.canvas(w, h), octx = out.getContext('2d'), img = octx.createImageData(w, h), d = img.data;
     const L = (x, y) => { x = (x + w) % w; y = (y + h) % h; const i = (y * w + x) * 4; return (src[i] + src[i + 1] + src[i + 2]) / 765; };
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -65,24 +65,35 @@ const Tex = {
   road() {
     return this.once('road', () => {
       const s = 512, c = this.canvas(s, s); if (!c) return null;
-      const ctx = c.getContext('2d'), m = s / 16;
+      const ctx = c.getContext('2d', {willReadFrequently:true}), m = s / 16;
       this.asphaltBase(ctx, s, 3);
       ctx.fillStyle = 'rgba(28,28,32,.35)';
       for (const lane of [2.6, 5.4, 10.6, 13.4]) ctx.fillRect((lane - 0.6) * m, 0, 1.2 * m, s);
       const paint = (x, w, col, dash) => { ctx.fillStyle = col; if (!dash) ctx.fillRect(x * m, 0, w * m, s); else for (let y = 0; y < 16; y += 8) ctx.fillRect(x * m, (y + 1) * m, w * m, 4 * m); };
-      paint(0.55, 0.15, '#d9d4c8'); paint(15.3, 0.15, '#d9d4c8');
-      paint(7.78, 0.13, '#e6b743'); paint(8.09, 0.13, '#e6b743');
-      paint(3.95, 0.13, '#d9d4c8', true); paint(11.92, 0.13, '#d9d4c8', true);
-      this.grain(ctx, s, s, 18, 2, 11);
+      paint(0.55, 0.15, '#b8b8b0'); paint(15.3, 0.15, '#b8b8b0');
+      paint(7.78, 0.13, '#cfa547'); paint(8.09, 0.13, '#cfa547');
+      paint(3.95, 0.13, '#b8b8b0', true); paint(11.92, 0.13, '#b8b8b0', true);
+      const rng=U.seeded(121);
+      for(let i=0;i<5600;i++) {
+        const x=rng()*s,y=rng()*s;
+        ctx.fillStyle='rgba(38,39,41,'+(.18+rng()*.49)+')';
+        ctx.fillRect(x,y,1+rng()*2,rng()*3);
+      }
+      for(const x of [0,s-11]) {
+        ctx.fillStyle='#575657';ctx.fillRect(x,0,11,s);
+        ctx.fillStyle='#303133';ctx.fillRect(x,0,2,s);
+        for(let y=0;y<s;y+=64)ctx.fillRect(x,y,11,1);
+      }
+      this.grain(ctx, s, s, 27, 1, 11);
       const t = this.make(c); t.userData = { normal: this.normalFrom(c, 1.4) }; return t;
     });
   },
   intersection() {
     return this.once('isect', () => {
       const s = 512, c = this.canvas(s, s); if (!c) return null;
-      const ctx = c.getContext('2d'), m = s / 16;
+      const ctx = c.getContext('2d', {willReadFrequently:true}), m = s / 16;
       this.asphaltBase(ctx, s, 5);
-      ctx.fillStyle = '#e4e0d6';
+      ctx.fillStyle = '#c0bdb4';
       // zebra crossings on all four edges
       for (let k = 1.5; k < 14.5; k += 1.3) {
         ctx.fillRect(k * m, 0.2 * m, 0.7 * m, 2.6 * m); ctx.fillRect(k * m, 13.2 * m, 0.7 * m, 2.6 * m);
@@ -95,8 +106,8 @@ const Tex = {
   sidewalk() {
     return this.once('sidewalk', () => {
       const s = 256, c = this.canvas(s, s); if (!c) return null;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#b9b2ad'; ctx.fillRect(0, 0, s, s);
+      const ctx = c.getContext('2d', {willReadFrequently:true});
+      ctx.fillStyle = '#a39e97'; ctx.fillRect(0, 0, s, s);
       this.grain(ctx, s, s, 26, 1, 21);
       ctx.strokeStyle = 'rgba(70,62,64,.55)'; ctx.lineWidth = 2;
       for (let i = 0; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * s / 2, 0); ctx.lineTo(i * s / 2, s); ctx.moveTo(0, i * s / 2); ctx.lineTo(s, i * s / 2); ctx.stroke(); }
@@ -106,7 +117,7 @@ const Tex = {
   sand() {
     return this.once('sand', () => {
       const s = 512, c = this.canvas(s, s); if (!c) return null;
-      const ctx = c.getContext('2d'); ctx.fillStyle = '#e3cba4'; ctx.fillRect(0, 0, s, s);
+      const ctx = c.getContext('2d', {willReadFrequently:true}); ctx.fillStyle = '#e3cba4'; ctx.fillRect(0, 0, s, s);
       this.grain(ctx, s, s, 30, 1, 31);
       // wind ripples
       ctx.strokeStyle = 'rgba(160,130,95,.18)'; ctx.lineWidth = 2;
@@ -117,7 +128,7 @@ const Tex = {
   grass() {
     return this.once('grass', () => {
       const s = 256, c = this.canvas(s, s); if (!c) return null;
-      const ctx = c.getContext('2d'); ctx.fillStyle = '#4c7a45'; ctx.fillRect(0, 0, s, s);
+      const ctx = c.getContext('2d', {willReadFrequently:true}); ctx.fillStyle = '#4c7a45'; ctx.fillRect(0, 0, s, s);
       const r = U.seeded(41);
       for (let i = 0; i < 5000; i++) { ctx.fillStyle = `hsl(${95 + r() * 30},${35 + r() * 25}%,${22 + r() * 22}%)`; ctx.fillRect(r() * s, r() * s, 1, 2 + r() * 3); }
       return this.make(c);
@@ -126,7 +137,7 @@ const Tex = {
   roof() {
     return this.once('roof', () => {
       const s = 256, c = this.canvas(s, s); if (!c) return null;
-      const ctx = c.getContext('2d'); ctx.fillStyle = '#8d8a88'; ctx.fillRect(0, 0, s, s);
+      const ctx = c.getContext('2d', {willReadFrequently:true}); ctx.fillStyle = '#8d8a88'; ctx.fillRect(0, 0, s, s);
       this.grain(ctx, s, s, 40, 1, 51);
       ctx.strokeStyle = 'rgba(40,40,40,.3)'; for (let i = 0; i < s; i += 64) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, s); ctx.stroke(); }
       return this.make(c);
@@ -137,7 +148,7 @@ const Tex = {
   facade(style) {
     return this.once('facade_' + style, () => {
       const s = 512, c = this.canvas(s, s); if (!c) return null;
-      const e = this.canvas(s, s), ctx = c.getContext('2d'), ex = e.getContext('2d');
+      const e = this.canvas(s, s), ctx = c.getContext('2d', {willReadFrequently:true}), ex = e.getContext('2d');
       const h = this.canvas(s, s), hx = h.getContext('2d');
       const bay = s / 4, r = U.seeded(style.length * 97 + 3);
       ex.fillStyle = '#000'; ex.fillRect(0, 0, s, s);
@@ -145,24 +156,7 @@ const Tex = {
         if (r() < 0.3) { const warm = r() < 0.75; ex.fillStyle = warm ? `hsl(${32 + r() * 14},${60 + r() * 25}%,${30 + r() * 30}%)` : `hsl(${190 + r() * 30},45%,${35 + r() * 20}%)`; ex.fillRect(x, y, w, hh);
           if (r() < 0.5) { ex.fillStyle = 'rgba(0,0,0,.5)'; ex.fillRect(x, y, w * (0.2 + r() * 0.5), hh); } }
       };
-      if (style === 'deco') {          // pastel art-deco hotel: stucco, bands, deep-set windows
-        ctx.fillStyle = '#f4ece4'; ctx.fillRect(0, 0, s, s); this.grain(ctx, s, s, 14, 1, 61);
-        hx.fillStyle = '#888'; hx.fillRect(0, 0, s, s);
-        for (let fy = 0; fy < 4; fy++) {
-          const y = fy * bay;
-          ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(0, y + bay - 10, s, 10); hx.fillStyle = '#bbb'; hx.fillRect(0, y + bay - 10, s, 10);
-          for (let bx = 0; bx < 4; bx++) {
-            const x = bx * bay + 26, wy = y + 22, ww = bay - 52, wh = bay - 52;
-            ctx.fillStyle = '#29475c'; ctx.fillRect(x, wy, ww, wh);
-            const g = ctx.createLinearGradient(x, wy, x + ww, wy + wh); g.addColorStop(0, 'rgba(160,210,235,.55)'); g.addColorStop(0.5, 'rgba(40,70,95,.1)'); g.addColorStop(1, 'rgba(130,180,210,.4)');
-            ctx.fillStyle = g; ctx.fillRect(x, wy, ww, wh);
-            ctx.fillStyle = '#e9e1d8'; ctx.fillRect(x + ww / 2 - 3, wy, 6, wh); ctx.fillRect(x, wy + wh * 0.35, ww, 5);
-            ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x - 6, wy - 6, ww + 12, 6);
-            hx.fillStyle = '#333'; hx.fillRect(x, wy, ww, wh); hx.fillStyle = '#777'; hx.fillRect(x + ww / 2 - 3, wy, 6, wh);
-            lit(x, wy, ww, wh);
-          }
-        }
-      } else if (style === 'glass') {   // reflective curtain wall
+      if (style === 'glass') {   // reflective curtain wall
         ctx.fillStyle = '#1c2b3a'; ctx.fillRect(0, 0, s, s);
         hx.fillStyle = '#555'; hx.fillRect(0, 0, s, s);
         for (let fy = 0; fy < 8; fy++) for (let bx = 0; bx < 8; bx++) {
@@ -188,22 +182,34 @@ const Tex = {
       } else if (style === 'shop') {     // ground-floor storefronts with awnings
         ctx.fillStyle = '#e8dfd6'; ctx.fillRect(0, 0, s, s); this.grain(ctx, s, s, 12, 1, 81);
         hx.fillStyle = '#888'; hx.fillRect(0, 0, s, s);
-        const hues = [340, 180, 30, 280, 200];
-        for (let bx = 0; bx < 2; bx++) {
-          const x = bx * s / 2;
-          ctx.fillStyle = '#2b3640'; ctx.fillRect(x + 20, 120, s / 2 - 40, 330);
-          const g = ctx.createLinearGradient(0, 120, 0, 450); g.addColorStop(0, 'rgba(190,220,235,.35)'); g.addColorStop(1, 'rgba(30,40,50,.1)');
-          ctx.fillStyle = g; ctx.fillRect(x + 20, 120, s / 2 - 40, 330);
-          ctx.fillStyle = '#d6cfc7'; ctx.fillRect(x + s / 4 - 4, 120, 8, 330);
-          const hue = hues[(bx + style.length) % hues.length];
-          for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? `hsl(${hue},55%,62%)` : '#f6efe6'; ctx.fillRect(x + 12 + k * (s / 2 - 24) / 8, 70, (s / 2 - 24) / 8, 44); }
-          { const g2 = ex.createLinearGradient(0, 120, 0, 450); g2.addColorStop(0, `hsl(${35 + r() * 20},70%,48%)`); g2.addColorStop(1, `hsl(${25 + r() * 20},60%,22%)`);
-            ex.fillStyle = g2; ex.fillRect(x + 20, 120, s / 2 - 40, 330);
-            ex.fillStyle = 'rgba(0,0,0,.55)'; for (let k = 0; k < 4; k++) ex.fillRect(x + 30 + k * 52, 200 + (k % 2) * 60, 34, 250);   // shelves / silhouettes
-            ex.fillStyle = 'rgba(0,0,0,.6)'; ex.fillRect(x + s / 4 - 4, 120, 8, 330); }
-          ex.fillStyle = `hsl(${hue},90%,60%)`; ex.fillRect(x + 30, 30, s / 2 - 60, 22);
-          ctx.fillStyle = `hsl(${hue},70%,45%)`; ctx.fillRect(x + 30, 30, s / 2 - 60, 22);
-          hx.fillStyle = '#444'; hx.fillRect(x + 20, 120, s / 2 - 40, 330);
+        // Two stores per repeat. Warm pendant lights, merchandise and metal glazing bars.
+        for(let i=0;i<2;i++){
+          const x=i*256;
+          for(const [g,lit] of [[ctx,false],[ex,true]]){
+            const fill=(color,u,v,w,h)=>{g.fillStyle=color;g.fillRect(x+u,v,w,h);};
+            const bg=g.createLinearGradient(0,104,0,490);
+            bg.addColorStop(0,lit?'#74432b':'#243039');
+            bg.addColorStop(.52,lit?'#b98a5b':'#485459');
+            bg.addColorStop(1,lit?'#211e1a':'#202327');
+            fill(bg,4,91,248,405);
+            for(let k=0;k<4;k++){
+              const y=246+k*53;
+              fill(lit?'#392b26':'#242b32',24,y,207,6);
+              for(let j=0;j<16;j++){
+                const h=14+Math.sin(k*57+j*21)*9;
+                fill(lit?'#644633':(j%3?'#3a3937':'#6f655c'),26+j*13,y-h,9,h);
+              }
+            }
+            for(const u of [41,123,208]){
+              fill('#232426',u,94,2,106);
+              fill(lit?'#ffdab1':'#9a825d',u-13,192,28,12);
+              fill('#22282a',u-9,184,20,10);
+            }
+            for(const u of [3,65,123,186,248]) fill('#171f22',u,92,5,404);
+            for(const y of [92,165,483])fill('#171f22',0,y,256,7);
+            fill(lit?'#ffcc87':'#635848',17,79,222,4);
+          }
+          hx.fillStyle='#777';hx.fillRect(x+4,91,248,405);
         }
       }
       const map = this.make(c), emissive = this.make(e);
@@ -211,28 +217,11 @@ const Tex = {
     });
   },
 
-  // palm frond: central rib + leaflets on transparent background
-  frond() {
-    return this.once('frond', () => {
-      const w = 128, h = 512, c = this.canvas(w, h); if (!c) return null;
-      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, w, h);
-      const r = U.seeded(91);
-      for (let y = 20; y < h - 4; y += 7) {
-        const t = y / h, len = Math.sin(t * Math.PI) * 58 + 6;
-        for (const side of [-1, 1]) {
-          ctx.strokeStyle = `hsl(${85 + r() * 30},${45 + r() * 20}%,${34 + r() * 16}%)`; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(w / 2, y); ctx.quadraticCurveTo(w / 2 + side * len * 0.6, y + 6, w / 2 + side * len, y + 22 + r() * 6); ctx.stroke();
-        }
-      }
-      ctx.strokeStyle = '#6b6a3a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke();
-      return this.make(c, { repeat: false });
-    });
-  },
   // soft radial blob, used for street-light pools, headlight splashes, smoke, sparks
   radial(key, inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)', size = 128) {
     return this.once('radial_' + key, () => {
       const c = this.canvas(size, size); if (!c) return null;
-      const ctx = c.getContext('2d'), g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      const ctx = c.getContext('2d', {willReadFrequently:true}), g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
       g.addColorStop(0, inner); g.addColorStop(0.35, inner.replace(/[\d.]+\)$/, '0.45)')); g.addColorStop(1, outer);
       ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
       return this.make(c, { repeat: false, srgb: false });
@@ -241,7 +230,7 @@ const Tex = {
   smoke() {
     return this.once('smoke', () => {
       const s = 128, c = this.canvas(s, s); if (!c) return null;
-      const ctx = c.getContext('2d'), img = ctx.createImageData(s, s), d = img.data;
+      const ctx = c.getContext('2d', {willReadFrequently:true}), img = ctx.createImageData(s, s), d = img.data;
       for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
         const dx = (x - s / 2) / (s / 2), dy = (y - s / 2) / (s / 2), r = Math.sqrt(dx * dx + dy * dy);
         const n = Noise.fbm(x / 14, y / 14, 4), a = Math.max(0, 1 - r) * (0.55 + n * 0.8);
@@ -251,27 +240,11 @@ const Tex = {
       return this.make(c, { repeat: false, srgb: false });
     });
   },
-  // neon sign: glowing tube lettering on a dark backing
-  sign(label, hue) {
-    return this.once('sign_' + label + hue, () => {
-      const c = this.canvas(512, 128); if (!c) return null;
-      const e = this.canvas(512, 128), ctx = c.getContext('2d'), ex = e.getContext('2d');
-      ctx.fillStyle = '#16141c'; ctx.fillRect(0, 0, 512, 128); ex.fillStyle = '#000'; ex.fillRect(0, 0, 512, 128);
-      for (const [g, k] of [[ctx, 0.55], [ex, 1]]) {
-        g.font = 'italic bold 66px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.shadowColor = `hsl(${hue},100%,60%)`; g.shadowBlur = 18 * k;
-        g.strokeStyle = `hsl(${hue},100%,${55 + 25 * k}%)`; g.lineWidth = 5; g.strokeText(label, 256, 66);
-        g.fillStyle = `hsla(${hue},100%,85%,${k})`; g.fillText(label, 256, 66);
-        g.shadowBlur = 0; g.strokeStyle = `hsl(${(hue + 160) % 360},100%,${50 + 20 * k}%)`; g.lineWidth = 4; g.strokeRect(10, 10, 492, 108);
-      }
-      return { map: this.make(c, { repeat: false }), emissive: this.make(e, { repeat: false }) };
-    });
-  },
   // billboard poster art (original, abstract sunset/brand art)
   billboard(i) {
     return this.once('bb' + i, () => {
       const c = this.canvas(512, 256); if (!c) return null;
-      const ctx = c.getContext('2d');
+      const ctx = c.getContext('2d', {willReadFrequently:true});
       const themes = [['#ff6a88', '#ff99ac', '#2b2a5a', 'SUNSHINE COLA'], ['#21d4fd', '#b721ff', '#16112b', 'VOLT ENERGY'], ['#f7971e', '#ffd200', '#3a1c2c', 'OCEAN DRIVE RADIO'], ['#43e97b', '#38f9d7', '#102a2a', 'PALM BANK'], ['#fa709a', '#fee140', '#2a1530', 'NEON NIGHTS']];
       const [a, b, bg, txt] = themes[i % themes.length];
       const g = ctx.createLinearGradient(0, 0, 512, 256); g.addColorStop(0, a); g.addColorStop(1, b); ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
