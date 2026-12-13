@@ -3,61 +3,106 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Neon Coast 1.1 — 海滨往事</title>
-<meta name="version" content="1.1.0">
-<link rel="stylesheet" href="css/style.css?v=1.1.0">
+<title>Neon Coast 2.0 — 海滨往事</title>
+<meta name="version" content="2.0.0">
+<meta name="description" content="浏览器里的开放世界海滨都市动作游戏：HDR 光影、日夜循环、驾驶漂移、警察追捕、程序化电台。">
+<link rel="stylesheet" href="css/style.css?v=2.0.0">
 </head>
 <body>
 <div id="hud">
-  <div id="brand">NEON COAST <small>海滨往事</small></div>
-  <div id="mission"><div class="eyebrow">STORY / 故事委托</div><h2 id="mission-title">海滨的第一份差事</h2><p id="mission-text">在海岸公路开启你的故事。</p></div>
-  <div id="radar-wrap"><canvas id="radar" width="180" height="180"></canvas><span>N</span></div>
-  <div id="escape">OCEAN DRIVE · 1986</div>
+  <div id="help" class="card"></div>
+  <div id="toasts"></div>
+  <div id="topright">
+    <div id="clock">18:00</div>
+    <div id="cash">$0</div>
+    <div id="stars"></div>
+    <div id="weapon"><span id="wicon">✊</span><div><div id="wname">拳头</div><div id="ammo"></div></div></div>
+  </div>
+  <div id="radio" class="pop"></div>
+  <div id="banner" class="banner"></div>
+  <div id="objective"></div>
   <div id="interaction"></div>
-  <div id="controls">WASD / 方向键 移动、驾驶　 ·　 SHIFT 奔跑　 ·　 F 上下车　 ·　 M 声音　 ·　 ESC 暂停</div>
-  <div id="pause" hidden>已暂停<span>点击游戏画面继续</span></div>
-  <div id="top-left">
-    <div id="wanted"><span class="lbl">通缉</span><span id="stars"></span></div>
-    <div id="cash">$<span id="cash-val">0</span></div>
+  <div id="crosshair"><i></i></div>
+  <div id="busting"></div>
+
+  <div id="mapbox">
+    <canvas id="minimap" width="300" height="190"></canvas>
+    <div id="bars">
+      <div class="bar hp"><div id="hpfill"></div></div>
+      <div class="bar armor"><div id="armorfill"></div></div>
+    </div>
+    <div class="bar stam"><div id="stamfill"></div></div>
   </div>
-  <div id="bars">
-    <div class="bar"><span>HP</span><div class="track"><div id="hp" class="fill hp"></div></div></div>
+  <div id="zone" class="pop"></div>
+  <div id="vehname" class="pop"></div>
+  <div id="speedo">
+    <div class="spd"><span id="kmh">0</span><small>KM/H</small></div>
+    <div class="gear">档位 <b id="gear">N</b></div>
+    <div class="rpm"><div id="rpmfill"></div></div>
+    <div class="carhpw"><div id="carhp"></div></div>
   </div>
-  <div id="bottom-left">
-    <div id="mode">🚶 步行</div>
-    <div id="speed"><span id="speed-val">0</span> km/h</div>
+  <div id="mapwrap"><canvas id="bigmap"></canvas><div class="maphint">M / Tab 关闭地图 · <i class="lg y"></i>任务 <i class="lg g"></i>车库 <i class="lg r"></i>警察 <i class="lg p"></i>GPS 路线</div></div>
+
+  <div id="pause" hidden>
+    <div class="pmenu">
+      <div class="ptitle">已暂停</div>
+      <button id="resume">继续游戏</button>
+      <button id="savebtn">保存进度</button>
+      <label>总音量 <input id="volume" type="range" min="0" max="100" value="80"></label>
+      <label>电台音量 <input id="musicvol" type="range" min="0" max="100" value="55"></label>
+      <div class="pkeys">
+        <p><kbd>WASD</kbd> 移动 / 驾驶 <kbd>Shift</kbd> 奔跑 <kbd>Space</kbd> 跳 / 手刹</p>
+        <p><kbd>F</kbd> 上下车 <kbd>右键</kbd> 瞄准 <kbd>左键</kbd> 开火 / 出拳 <kbd>1 2 3</kbd> <kbd>Q E</kbd> 滚轮 换武器</p>
+        <p><kbd>R</kbd> 换电台 <kbd>H</kbd> 喇叭 <kbd>M</kbd> 地图 <kbd>V</kbd> 镜头远近 <kbd>N</kbd> 静音</p>
+      </div>
+    </div>
   </div>
-  <div id="crosshair">+</div>
 </div>
 
 <div id="start">
-  <div class="eyebrow">A SUN-SOAKED CRIME STORY · 1986</div><div class="title">Neon<br><em>Coast</em></div>
-  <div class="sub">海滨往事 / v1.1 / 日落之后，城市属于你</div>
-  <div class="cols">
-    <div><h3>步行</h3>
-      <p><kbd>W A S D</kbd> 移动（相对镜头）</p>
-      <p><kbd>Shift</kbd> 奔跑 · <kbd>Space</kbd> 跳</p>
-      <p><kbd>鼠标</kbd> 转动视角</p>
-      <p><kbd>F</kbd> 上 / 下车</p>
+  <div class="sunset"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="menu">
+    <div class="eyebrow">A SUN-SOAKED CRIME STORY</div>
+    <div class="logo"><span class="l1">NEON</span><span class="l2">COAST</span></div>
+    <div class="sub">海滨往事 · 2.0 · 日落之后，城市属于你</div>
+    <div id="loader"><div id="loadbar"></div></div>
+    <div id="loadlabel">载入中</div>
+    <div class="buttons">
+      <button id="play">新的故事</button>
+      <button id="continue" hidden>继续</button>
+      <label class="q">画质
+        <select id="quality">
+          <option value="low">低 · 无后处理</option>
+          <option value="medium">中</option>
+          <option value="high">高</option>
+          <option value="ultra">极高 · 4K 阴影</option>
+        </select>
+      </label>
     </div>
-    <div><h3>驾驶</h3>
-      <p><kbd>W / S 或 ↑ / ↓</kbd> 油门 / 刹车倒车</p>
-      <p><kbd>A / D 或 ← / →</kbd> 转向</p>
-      <p><kbd>Space</kbd> 手刹</p>
-      <p><kbd>F</kbd> 下车</p>
-    </div>
+    <p class="hint">鼠标转视角（点击画面锁定鼠标），<kbd>Esc</kbd> 暂停。耳机体验更好：引擎、警笛和电台全部实时合成。</p>
+    <p id="loaderr"></p>
   </div>
-  <button id="play">进入海滨城</button>
-  <p class="hint">鼠标转视角（不支持锁定时按住拖动），按 <kbd>Esc</kbd> 解锁</p>
-  <p id="loaderr"></p>
+  <div class="credit">原创独立作品 · 所有模型、贴图、音乐都由代码实时生成 · 与 Rockstar Games 无关</div>
 </div>
 
-<!-- Three.js r128 -->
+<!-- Three.js r128 (MIT) -->
 <script src="vendor/three.min.js"></script>
-
-<script src="js/world.js?v=1.1.0"></script>
-<script src="js/character.js?v=1.1.0"></script>
-<script src="js/vehicle.js?v=1.1.0"></script>
-<script src="js/game.js?v=1.1.0"></script>
+<script src="js/core/util.js?v=2.0.0"></script>
+<script src="js/render/postfx.js?v=2.0.0"></script>
+<script src="js/render/sky.js?v=2.0.0"></script>
+<script src="js/render/textures.js?v=2.0.0"></script>
+<script src="js/render/water.js?v=2.0.0"></script>
+<script src="js/world/world.js?v=2.0.0"></script>
+<script src="js/actors/humanoid.js?v=2.0.0"></script>
+<script src="js/actors/player.js?v=2.0.0"></script>
+<script src="js/actors/vehicle.js?v=2.0.0"></script>
+<script src="js/actors/npc.js?v=2.0.0"></script>
+<script src="js/systems/effects.js?v=2.0.0"></script>
+<script src="js/systems/audio.js?v=2.0.0"></script>
+<script src="js/systems/traffic.js?v=2.0.0"></script>
+<script src="js/systems/police.js?v=2.0.0"></script>
+<script src="js/systems/missions.js?v=2.0.0"></script>
+<script src="js/ui/hud.js?v=2.0.0"></script>
+<script src="js/game.js?v=2.0.0"></script>
 </body>
 </html>

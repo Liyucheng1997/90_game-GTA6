@@ -11,3 +11,6 @@ desktop.ini
 *.log
 .vscode/
 .idea/
+
+# Local Claude Code tooling (preview server config)
+.claude/

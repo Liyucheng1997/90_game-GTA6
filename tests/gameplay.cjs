@@ -1,29 +1,77 @@
-const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
-const THREE=require('../vendor/three.min.js');
-const elements=new Map();const ctx={THREE,console,setTimeout,clearTimeout,window:{addEventListener(){}},document:{getElementById(id){if(!elements.has(id))elements.set(id,{textContent:'',style:{},dataset:{}});return elements.get(id);}}};
-vm.createContext(ctx);
-for(const file of ['world','character','vehicle','game'])vm.runInContext(fs.readFileSync(`${__dirname}/../js/${file}.js`,'utf8'),ctx);
-vm.runInContext(`
-World.half=266;World.colliders=[];
-Game.scene=new THREE.Scene();Game.player=new Character(Game.scene);
-Game.heroCar=new Vehicle(Game.scene,-262,-60);Game.cars=[Game.heroCar];
-Game.marker={position:new THREE.Vector3(),visible:true};Game.mission={stage:0,time:120,deliveries:0};Game.escape=0;Game.elapsed=0;
-Game.drawRadar=()=>{};Game.bump=()=>{};Game.running=true;
-Game.player.pos.set(-262,0,-65);Game.toggleCar();Game.updateMission(.1);
-`,ctx);
-const get=e=>vm.runInContext(e,ctx);
-assert.equal(get('Game.driving'),true);assert.equal(get('Game.mission.stage'),1);
-get('Game.player.pos.set(-263,0,190); Game.currentCar.speed=0; Game.updateMission(.1)');
-assert.equal(get('Game.cash'),750);assert.equal(get('Game.mission.stage'),2);
-get('Game.updateMission(.1)');assert.equal(get('Game.cash'),750,'reward must only be granted once');
-get('Game.resetRun("test");Game.toggleCar();Game.updateMission(.1);Game.mission.time=.01;Game.updateMission(.1)');
-assert.equal(get('Game.mission.stage'),0);assert.equal(get('Game.driving'),false);
-get('Game.wanted=2;Game.escape=11.95;Game.updateMission(.1)');assert.equal(get('Game.wanted'),0);
-get('Game.hp=0;Game.updateMission(.1)');assert.equal(get('Game.hp'),100);
-get('Game.resetRun("test");Game.toggleCar();Game.updateMission(.1);Game.player.pos.set(-263,0,190);Game.wanted=1;Game.updateMission(.1)');
-assert.equal(get('Game.mission.stage'),1,'wanted player cannot deliver');
-get('World.colliders=[{minX:0,maxX:10,minZ:0,maxZ:10}];');
-assert.equal(get('World.collide(-.2,5,1).x'),-1);
-get('Game.heroCar.speed=0;Game.heroCar.drive(1/60,{throttle:1,steer:0,handbrake:false})');assert.ok(get('Game.heroCar.speed')>0);
-console.log('PASS: boarding, mission start, delivery, one-time reward, timeout recovery, escape, respawn, wanted delivery restriction, wall collision, acceleration');
+// Headless gameplay regression: world generation, missions, wanted system, combat, death.
+const assert = require('node:assert/strict');
+const { boot } = require('./harness.cjs');
 
+(async () => {
+  const { run } = await boot();
+  const step = (n, dt = 1 / 60) => run(`for (let i = 0; i < ${n}; i++) Game.update(${dt})`);
+
+  // world
+  assert.ok(run('World.blocks.length') === 64, 'city has an 8x8 block grid');
+  assert.ok(run('World.colliders.length') > 80, 'buildings have colliders');
+  assert.ok(run('World.lots.some(l => l.style === "glass") && World.lots.some(l => l.style === "deco")'), 'downtown towers and deco hotels exist');
+  assert.equal(run('World.groundAt(World.blocks[10].cx + 28, World.blocks[10].cz)'), run('World.CURB'), 'sidewalks are raised');
+  assert.ok(run('World.inWater(World.shoreX - 50, 0)') && !run('World.inWater(World.shoreX - 50, 2.5)'), 'ocean west of the beach, pier height is dry');
+  const r = run('World.ramps[0]');
+  assert.ok(run(`World.groundAt(${r.x} + Math.sin(${r.yaw}) * ${r.len * 0.45}, ${r.z} + Math.cos(${r.yaw}) * ${r.len * 0.45})`) > 1, 'ramps raise the ground');
+
+  // simulation runs without throwing for a while
+  step(240);
+  assert.ok(run('Game.cars.length') >= 8, 'traffic and parked cars present');
+
+  // mission 1: boarding the hero car starts it; delivering pays once
+  run('Game.player.pos.set(Game.heroCar.pos.x + 1.5, 0.2, Game.heroCar.pos.z); Game.toggleCar()');
+  assert.equal(run('Game.driving && Game.currentCar === Game.heroCar'), true, 'can board the Stallion');
+  step(2);
+  assert.equal(run('Missions.active && Missions.active.id'), 'sunset', 'boarding starts Sunset Delivery');
+  run('const d = Missions.active.destination(); Game.heroCar.pos.set(d.x, 0, d.z); Game.heroCar.speed = 0; Game.heroCar.vlat = 0;');
+  step(2);
+  assert.equal(run('Game.cash'), 750, 'delivery pays $750');
+  assert.equal(run('Missions.index'), 1);
+  step(2);
+  assert.equal(run('Game.cash'), 750, 'reward granted once');
+
+  // wanted level blocks delivery in mission 2's final stage
+  run('Game.toggleCar(); Game.player.pos.copy(MISSION_LIST[1].giverPos()); Game.player.pos.y = World.groundAt(Game.player.pos.x, Game.player.pos.z);');
+  step(3);
+  assert.equal(run('Missions.active && Missions.active.id'), 'chase', 'walking into the marker starts Beach Chase');
+  run('Missions.data.car.damage(500)');
+  step(3);
+  assert.equal(run('Missions.stage'), 1, 'wrecking the thief drops the package');
+  run('const p = Missions.data.pkg; Game.player.pos.set(p.x, World.groundAt(p.x, p.z), p.z)');
+  step(3);
+  assert.equal(run('Missions.stage'), 2, 'package collected');
+  assert.ok(run('Police.wanted') >= 1, 'collecting the package draws heat');
+  run('Game.player.pos.copy(MISSION_LIST[1].giverPos()); Game.player.pos.y = World.groundAt(Game.player.pos.x, Game.player.pos.z)');
+  step(3);
+  assert.equal(run('Missions.active && Missions.active.id'), 'chase', 'cannot deliver while wanted');
+  run('Police.clear(true)');
+  step(3);
+  assert.equal(run('Missions.index'), 2, 'delivery after losing the cops passes');
+  assert.equal(run('Game.player.owned.smg'), true, 'SMG unlocked');
+
+  // escape: unseen long enough clears the wanted level
+  run('Police.setLevel(1); Police.cars.forEach(c => c.dispose()); Police.cars = []; Police.spawnCd = 999;');
+  run('Game.player.pos.set(World.half + 300, 0, World.half + 300)');
+  step(60 * 13, 1 / 60);
+  assert.equal(run('Police.wanted'), 0, 'escaping the search area clears stars');
+
+  // combat: hurting and dying leads to a respawn with a fee
+  run('Police.spawnCd = 0; Game.cash = 1000; Game.hurt(150)');
+  assert.equal(run('Game.player.dead'), true, 'lethal damage kills the player');
+  step(400, 1 / 30);
+  assert.equal(run('Game.player.dead'), false, 'player respawns');
+  assert.equal(run('Game.hp'), 100);
+  assert.ok(run('Game.cash') < 1000, 'hospital fee charged');
+
+  // peds die from lethal hits and notify the game
+  run('const p = Game.peds[0]; p.killedByPlayer = true; p.hit(500, Game.player.pos)');
+  assert.equal(run('Game.peds[0].dead'), true);
+
+  // building collision pushes circles out
+  run('World.colliders.unshift({minX:0,maxX:10,minZ:0,maxZ:10,h:20})');
+  assert.equal(run('World.collide(-.2, 5, 1).x'), -1);
+  run('World.colliders.shift()');
+
+  console.log('PASS: world gen, traffic sim, mission chain (start, deliver, single reward, package, wanted gate, unlock), escape, wasted/respawn, ped death, collision');
+})().catch((e) => { console.error(e); process.exit(1); });
